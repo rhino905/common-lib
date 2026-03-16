@@ -28,7 +28,7 @@ class _DummyPipeline:
         self._keys.append(key)
 
     async def execute(self):
-        return [self._data_map.get(key, {}) for key in self._keys]
+        return [self._data_map[key] if key in self._data_map else {} for key in self._keys]
 
 
 class _DummyRedis:

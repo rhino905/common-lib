@@ -18,7 +18,11 @@ class DummySessionProvider:
         return self._session
 
     def is_session_valid(self):
-        return self._session is not None and not getattr(self._session, "closed", False)
+        if self._session is None:
+            return False
+        if not hasattr(self._session, "closed"):
+            return True
+        return not self._session.closed
 
 
 class DummyValidator:

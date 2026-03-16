@@ -18,6 +18,9 @@ from .subscription import KalshiSubscriptionTracker
 from .subscription_helpers import KeyProvider
 from .writer import KalshiMarketWriter
 
+_DEFAULT_STATUS_FIELD = "status"
+_DEFAULT_SUBSCRIBED_KEY = "kalshi:subscribed_markets"
+
 
 class ConnectionDelegator:
     """Handles connection management delegation."""
@@ -187,16 +190,14 @@ class SubscriptionDelegator:
     def SERVICE_STATUS_KEY(self) -> str:
         key_provider = cast(Optional[KeyProvider], getattr(self._subscription, "_key_provider", None))
         if key_provider is None:
-            _none_guard_value = "status"
-            return _none_guard_value
+            return _DEFAULT_STATUS_FIELD
         return key_provider.service_status_key
 
     @property
     def SUBSCRIBED_MARKETS_KEY(self) -> str:
         key_provider = cast(Optional[KeyProvider], getattr(self._subscription, "_key_provider", None))
         if key_provider is None:
-            _none_guard_value = "kalshi:subscribed_markets"
-            return _none_guard_value
+            return _DEFAULT_SUBSCRIBED_KEY
         return key_provider.subscribed_markets_key
 
     @property

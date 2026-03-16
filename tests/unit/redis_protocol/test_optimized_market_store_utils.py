@@ -27,7 +27,9 @@ class FakeRedis:
         self.mapping = mapping
 
     async def hgetall(self, key: str):
-        return self.mapping.get(key, {})
+        if key not in self.mapping:
+            return {}
+        return self.mapping[key]
 
 
 def make_store(redis_mapping: dict[str, dict[str, str]]):
@@ -146,7 +148,7 @@ class _PipelineStub:
         return self
 
     async def execute(self):
-        return [self._mapping.get(key, {}) for key in self._keys]
+        return [self._mapping[key] if key in self._mapping else {} for key in self._keys]
 
 
 class _RedisScanStub:
@@ -489,7 +491,7 @@ class ScanningRedis:
                 return self
 
             async def execute(self):
-                return [data_map.get(key, {}) for key in self._keys]
+                return [data_map[key] if key in data_map else {} for key in self._keys]
 
         return Pipeline()
 

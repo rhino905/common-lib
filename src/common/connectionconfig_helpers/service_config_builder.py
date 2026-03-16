@@ -63,6 +63,12 @@ def get_service_specific_config(service_name: str) -> Dict[str, Any]:
     ws_config = load_websocket_config()
 
     if service_name in ("kalshi", "deribit", "poly"):
-        return build_websocket_config(ws_config)
+        config = build_websocket_config(ws_config)
+        service_overrides = ws_config.get("service_overrides")
+        if service_overrides is not None:
+            svc_config = service_overrides.get(service_name)
+            if svc_config is not None:
+                config.update(svc_config)
+        return config
 
     return dict()

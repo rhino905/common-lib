@@ -23,8 +23,10 @@ from common.exceptions import ConfigurationError
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_PROJECTS_BASE = Path.home() / "projects"
+
 # Base directory for all projects (configurable via env for flexibility)
-_PROJECTS_BASE = Path(os.environ.get("PROJECTS_BASE", Path.home() / "projects"))
+_PROJECTS_BASE = Path(os.environ.get("PROJECTS_BASE", _DEFAULT_PROJECTS_BASE))
 
 
 def _resolve_package_config_dir(package: str) -> Path:

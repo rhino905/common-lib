@@ -45,7 +45,9 @@ class _StubSession:
 
     @property
     def closed(self):
-        return getattr(self, "_closed", False)
+        if not hasattr(self, "_closed"):
+            return False
+        return self._closed
 
     @closed.setter
     def closed(self, val):

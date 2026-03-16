@@ -16,16 +16,23 @@ class FakeRedis:
         self.sorted = {}
 
     async def hset(self, key, field, value):
-        self.hashes.setdefault(key, {})[field] = value
+        if key not in self.hashes:
+            self.hashes[key] = {}
+        self.hashes[key][field] = value
 
     async def hget(self, key, field):
-        return self.hashes.get(key, {}).get(field)
+        if key not in self.hashes:
+            return None
+        return self.hashes[key].get(field)
 
     async def hgetall(self, key):
-        return self.hashes.get(key, {}).copy()
+        if key not in self.hashes:
+            return {}
+        return self.hashes[key].copy()
 
     async def hdel(self, key, field):
-        self.hashes.get(key, {}).pop(field, None)
+        if key in self.hashes:
+            self.hashes[key].pop(field, None)
 
     async def expire(self, key, _ttl):
         return True
@@ -37,13 +44,19 @@ class FakeRedis:
         return self.storage.get(key)
 
     async def zadd(self, key, mapping):
-        self.sorted.setdefault(key, []).extend(mapping.items())
+        if key not in self.sorted:
+            self.sorted[key] = []
+        self.sorted[key].extend(mapping.items())
 
     async def zrangebyscore(self, key, min_score, max_score):
-        return [item for item, score in self.sorted.get(key, []) if score >= min_score]
+        if key not in self.sorted:
+            return []
+        return [item for item, score in self.sorted[key] if score >= min_score]
 
     async def zremrangebyscore(self, key, min_score, max_score):
-        entries = self.sorted.get(key, [])
+        if key not in self.sorted:
+            return
+        entries = self.sorted[key]
         self.sorted[key] = [item for item in entries if not (min_score <= item[1] <= max_score)]
 
 

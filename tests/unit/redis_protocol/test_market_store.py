@@ -16,7 +16,9 @@ class AtomicStub:
 
     async def safe_market_data_read(self, key, required_fields=None):
         self.calls.append((key, tuple(required_fields or [])))
-        return self.mapping.get(key, {})
+        if key not in self.mapping:
+            return {}
+        return self.mapping[key]
 
 
 class FakeRedis:
@@ -24,7 +26,9 @@ class FakeRedis:
         self.mapping = mapping
 
     async def hgetall(self, key):
-        return self.mapping.get(key, {})
+        if key not in self.mapping:
+            return {}
+        return self.mapping[key]
 
 
 def make_store(mapping=None):

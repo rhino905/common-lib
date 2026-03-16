@@ -19,10 +19,14 @@ class _RedisStub:
         self.hget = AsyncMock(side_effect=self._hget)
 
     async def _hgetall(self, key):
-        return self._data.get(key, {}).copy()
+        if key not in self._data:
+            return {}
+        return self._data[key].copy()
 
     async def _hget(self, key, field):
-        return self._data.get(key, {}).get(field)
+        if key not in self._data:
+            return None
+        return self._data[key].get(field)
 
     def set_hash(self, key, mapping):
         self._data[key] = mapping

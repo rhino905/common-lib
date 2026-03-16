@@ -30,7 +30,7 @@ class RedisHealthPrinter:
         """Print healthy Redis connection details."""
         if redis_health and hasattr(redis_health, "details") and redis_health.details:
             details = utils_coercion.coerce_mapping(redis_health.details)
-            ping_duration = utils_coercion.float_or_default(details.get("ping_duration"), 0.0)
+            ping_duration = float(details["ping_duration"])
             pool_metrics = utils_coercion.coerce_mapping(details.get("connection_pool_metrics"))
 
             if redis_health.status.value == "degraded":
@@ -39,8 +39,8 @@ class RedisHealthPrinter:
                 self._emit_status_line(f"  🟢 Redis Connection - Healthy (ping: {ping_duration:.3f}s)")
 
             if pool_metrics:
-                reuse_rate = utils_coercion.float_or_default(pool_metrics.get("connection_reuse_rate"), 0.0) * 100
-                connection_errors = utils_coercion.int_or_default(pool_metrics.get("connection_errors"), 0)
+                reuse_rate = float(pool_metrics["connection_reuse_rate"]) * 100
+                connection_errors = int(pool_metrics["connection_errors"])
                 self._emit_status_line(f"  📊 Pool Reuse Rate: {reuse_rate:.1f}%")
                 if connection_errors > 0:
                     self._emit_status_line(f"  ⚠️ Connection Errors: {connection_errors}")

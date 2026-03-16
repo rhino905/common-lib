@@ -10,8 +10,6 @@ from typing import List, Set
 
 from redis.asyncio import Redis
 
-from common.truthy import pick_truthy
-
 from ....config.redis_schema import RedisSchemaConfig
 from ....parsing_utils import decode_redis_key
 from ....redis_schema import parse_kalshi_market_key
@@ -99,7 +97,7 @@ class MarketFilter:
         if total <= 0:
             return
         skipped = total - processed
-        expired = pick_truthy(skip_reasons.get("expired"), 0)
+        expired = skip_reasons["expired"]
         self.logger.debug(
             "Processed %s/%s active markets for %s (expired=%s, skipped=%s)",
             processed,

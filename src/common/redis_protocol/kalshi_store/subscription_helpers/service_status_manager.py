@@ -10,6 +10,9 @@ from ..utils_coercion import coerce_mapping as _canonical_coerce_mapping
 
 logger = logging.getLogger(__name__)
 
+_EMPTY_STRING_FILL = ""
+_UNKNOWN_STATUS = "unknown"
+
 
 class ServiceStatusManager:
     """Manages service status in Redis"""
@@ -26,7 +29,7 @@ class ServiceStatusManager:
         self.service_status_key = service_status_key
 
     @staticmethod
-    def _string_or_default(value: Any, fill_value: str = "") -> str:
+    def _string_or_default(value: Any, fill_value: str = _EMPTY_STRING_FILL) -> str:
         if isinstance(value, str):
             return value
         if isinstance(value, (bytes, bytearray)):
@@ -53,9 +56,9 @@ class ServiceStatusManager:
         # Extract status value from dictionary or use as-is if string
         if isinstance(status, dict):
             status_mapping = _canonical_coerce_mapping(status)
-            status_value = self._string_or_default(status_mapping.get("status"), "unknown")
+            status_value = self._string_or_default(status_mapping.get("status"), _UNKNOWN_STATUS)
         else:
-            status_value = self._string_or_default(status, "unknown")
+            status_value = self._string_or_default(status, _UNKNOWN_STATUS)
 
         try:
             await redis.hset(self.service_status_key, service, status_value)

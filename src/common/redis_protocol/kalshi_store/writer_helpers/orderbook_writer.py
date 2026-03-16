@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 from redis.asyncio import Redis
 
 from common.redis_schema import build_kalshi_market_key
-from common.truthy import pick_if, pick_truthy
+from common.truthy import pick_if
 
 from ...config import DATA_CUTOFF_SECONDS
 from ...error_types import REDIS_ERRORS
@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from ..connection import RedisConnectionManager
 
 logger = logging.getLogger(__name__)
+
+_EMPTY_COUNT = ""
 
 # Sentinel value for unspecified/missing side data (causes validation error)
 SIDE_UNSPECIFIED = ""
@@ -123,10 +125,10 @@ class OrderbookWriter(RedisConnectionMixin):
 def _build_trade_base_mapping(side: str, msg: Dict, ts_iso: str, ts_raw: Any) -> Dict[str, str]:
     """Return the core mapping fields shared by all trade ticks."""
     timestamp_value = ts_iso if ts_iso else pick_if(ts_raw not in (None, ""), lambda: str(ts_raw), lambda: "")
-    count_value = pick_truthy(msg.get("count") or msg.get("quantity") or msg.get("size"), "")
+    count_value = msg.get("count") or msg.get("quantity") or msg.get("size")
     return {
         "last_trade_side": pick_if(side, lambda: side, lambda: ""),
-        "last_trade_count": str(count_value),
+        "last_trade_count": str(count_value) if count_value is not None else _EMPTY_COUNT,
         "last_trade_timestamp": timestamp_value,
     }
 
@@ -166,9 +168,9 @@ def _build_fill_mapping(data: Dict, fill_price: int, ts_iso: str, algo: str) -> 
     """Build mapping dictionary for user fill."""
     return {
         "ticker": str(data.get("ticker")),
-        "side": str(pick_truthy(data.get("side"), "")),
-        "action": str(pick_truthy(data.get("action"), "")),
-        "count": str(pick_truthy(data.get("count"), 0)),
+        "side": str(data["side"]),
+        "action": str(data["action"]),
+        "count": str(data["count"]),
         "price": str(fill_price),
         "trade_id": str(data.get("trade_id")),
         "ts": ts_iso,
@@ -181,13 +183,13 @@ def _build_order_mapping(data: Dict, ts_iso: str) -> Dict[str, str]:
     return {
         "ticker": str(data.get("ticker")),
         "order_id": str(data.get("order_id")),
-        "status": str(pick_truthy(data.get("status"), "")),
-        "action": str(pick_truthy(data.get("action"), "")),
-        "side": str(pick_truthy(data.get("side"), "")),
-        "type": str(pick_truthy(data.get("type"), "")),
-        "count": str(pick_truthy(data.get("count"), 0)),
-        "remaining_count": str(pick_truthy(data.get("remaining_count"), 0)),
-        "price": str(pick_truthy(data.get("price"), 0)),
+        "status": str(data["status"]),
+        "action": str(data["action"]),
+        "side": str(data["side"]),
+        "type": str(data["type"]),
+        "count": str(data["count"]),
+        "remaining_count": str(data["remaining_count"]),
+        "price": str(data["price"]),
         "ts": ts_iso,
     }
 

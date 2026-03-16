@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional, Tuple
 
 NULLABLE_OPTIONAL_FIELDS = {"range_low", "range_high"}
 EXCLUDED_FIELDS = {"strike_type", "floor_strike", "cap_strike", "market_ticker"}
+_NULL_EVENT_TICKER = "null"
 
 
 @dataclass(frozen=True)
@@ -179,8 +180,7 @@ def _serialize_optional(value: Any) -> Optional[str]:
 
 def _serialize_nullable(value: Any) -> str:
     if value is None:
-        _none_guard_value = "null"
-        return _none_guard_value
+        return _NULL_EVENT_TICKER
     return _serialize_value(value)
 
 

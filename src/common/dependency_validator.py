@@ -17,7 +17,7 @@ from common.config.weather import get_weather_settings
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_WEATHER_SOURCE = "ldm"
+DEFAULT_WEATHER_SOURCE = "nws"
 
 
 class DependencyError(Exception):

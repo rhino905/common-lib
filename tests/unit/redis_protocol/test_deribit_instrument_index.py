@@ -25,7 +25,7 @@ def _mock_market_store(scan_results: dict[str, dict]) -> MagicMock:
         pipeline_instance.hgetall = MagicMock()
 
         async def mock_execute():
-            return [scan_results.get(k, {}) for k in scan_results]
+            return [scan_results[k] if k in scan_results else {} for k in scan_results]
 
         pipeline_instance.execute = AsyncMock(side_effect=mock_execute)
 

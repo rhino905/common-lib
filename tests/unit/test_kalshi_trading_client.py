@@ -148,7 +148,9 @@ class _StubTradeStore:
         return None
 
     async def get_order_metadata(self, order_id: str):
-        return self.metadata.get(order_id, {})
+        if order_id not in self.metadata:
+            return {}
+        return self.metadata[order_id]
 
     async def store_order_metadata(
         self,

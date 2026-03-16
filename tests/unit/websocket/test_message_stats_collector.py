@@ -22,7 +22,9 @@ class FakePipeline:
 
     def zadd(self, key, mapping):
         for member, score in mapping.items():
-            self._client.history.setdefault(key, {})[member] = score
+            if key not in self._client.history:
+                self._client.history[key] = {}
+            self._client.history[key][member] = score
         self._commands.append(("zadd", key, mapping))
 
     def expire(self, key, seconds):

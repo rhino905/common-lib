@@ -10,7 +10,8 @@ class DummyResolver:
         self.resolved = {}
 
     def resolve(self, name: str):
-        self.resolved[name] = self.resolved.get(name, 0) + 1
+        current = self.resolved[name] if name in self.resolved else 0
+        self.resolved[name] = current + 1
         return f"resolved:{name}"
 
 

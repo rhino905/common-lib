@@ -14,7 +14,10 @@ def print_field_extraction_results(fields: list[MarketExtraction]) -> None:
     # Category distribution
     categories: dict[str, int] = {}
     for f in fields:
-        categories[f.category] = categories.get(f.category, 0) + 1
+        if f.category in categories:
+            categories[f.category] += 1
+        else:
+            categories[f.category] = 1
 
     print("\nCategory distribution:")
     for cat, count in sorted(categories.items(), key=lambda x: -x[1]):
@@ -23,7 +26,10 @@ def print_field_extraction_results(fields: list[MarketExtraction]) -> None:
     # Underlying distribution (top 20)
     underlyings: dict[str, int] = {}
     for f in fields:
-        underlyings[f.underlying] = underlyings.get(f.underlying, 0) + 1
+        if f.underlying in underlyings:
+            underlyings[f.underlying] += 1
+        else:
+            underlyings[f.underlying] = 1
 
     print("\nTop underlyings:")
     for underlying, count in sorted(underlyings.items(), key=lambda x: -x[1])[:20]:

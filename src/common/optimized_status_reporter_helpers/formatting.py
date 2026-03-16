@@ -11,6 +11,8 @@ from typing import Any
 _CONST_24 = 24
 _CONST_60 = 60
 _CONST_7 = 7
+_UNKNOWN_STATUS = "unknown"
+_NOT_AVAILABLE = "N/A"
 
 
 class TimeFormatter:
@@ -47,8 +49,7 @@ class TimeFormatter:
         """Convert seconds into a compact human-friendly duration."""
         normalized_seconds = cls._normalize_seconds(seconds)
         if normalized_seconds is None:
-            _none_guard_value = "unknown"
-            return _none_guard_value
+            return _UNKNOWN_STATUS
 
         if normalized_seconds < _CONST_60:
             return f"{normalized_seconds}s"
@@ -76,8 +77,7 @@ class DataFormatting:
     def format_percentage(value: Any) -> str:
         """Format value as percentage with one decimal place."""
         if value is None:
-            _none_guard_value = "N/A"
-            return _none_guard_value
+            return _NOT_AVAILABLE
         if isinstance(value, bool):
             return f"{float(value):.1f}%"
         if isinstance(value, (int, float)):

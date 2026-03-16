@@ -42,7 +42,9 @@ class _DummyMetricsTracker:
         self.metrics.current_backoff_delay = delay
 
     def increment_total_connections(self):
-        self.metrics.total_connections = getattr(self.metrics, "total_connections", 0) + 1
+        if not hasattr(self.metrics, "total_connections"):
+            self.metrics.total_connections = 0
+        self.metrics.total_connections += 1
 
 
 class _DummyLogger:

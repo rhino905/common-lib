@@ -63,7 +63,7 @@ class ClientInitializer:
             "retry_delay": config["trade_collection"]["retry_delay_seconds"],
             "ticker_pattern": config["market_filters"]["ticker_pattern"],
             "supported_rules": config["market_filters"]["supported_rules"],
-            "supported_categories": config["market_filters"].get("supported_categories", ["weather"]),
+            "supported_categories": config["market_filters"]["supported_categories"],
         }
 
     @staticmethod

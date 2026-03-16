@@ -52,6 +52,10 @@ class RetryPipeline(RetryPipelineHashMixin, RetryPipelineSetMixin, RetryPipeline
         self._pipeline.incr(name, amount)
         return self
 
+    def incrby(self, name: str, amount: int = 1) -> "RetryPipeline":
+        self._pipeline.incrby(name, amount)
+        return self
+
     def expire(self, name: str, time: int) -> "RetryPipeline":
         self._pipeline.expire(name, time)
         return self

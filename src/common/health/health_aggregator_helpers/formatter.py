@@ -10,6 +10,7 @@ from ..log_activity_monitor import LogActivity, LogActivityStatus
 # Constants
 _CONST_3600 = 3600
 _CONST_60 = 60
+_UNKNOWN_STATUS = "unknown"
 
 
 class StatusFormatter:
@@ -31,8 +32,7 @@ class StatusFormatter:
         elif log_activity.status == LogActivityStatus.ERROR:
             return "error"
         elif log_activity.age_seconds is None:
-            _none_guard_value = "unknown"
-            return _none_guard_value
+            return _UNKNOWN_STATUS
         else:
             age = log_activity.age_seconds
             if age < _CONST_60:

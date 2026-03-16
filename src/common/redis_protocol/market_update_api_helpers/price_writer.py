@@ -123,6 +123,11 @@ _CachedPrices = tuple[int | None, int | None]
 _price_cache: dict[tuple[str, str], _CachedPrices] = {}
 
 
+def invalidate_price_cache(market_key: str, algo: str) -> None:
+    """Remove a cached price entry so the next write is not skipped."""
+    _price_cache.pop((market_key, algo), None)
+
+
 def _prices_unchanged(
     market_key: str,
     algo: str,

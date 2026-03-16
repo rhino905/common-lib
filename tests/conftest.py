@@ -22,14 +22,14 @@ if _monitor_root.exists() and "monitor" not in sys.modules:
     sys.modules["monitor"] = _monitor_stub
 
 # Set required environment variables for tests
-os.environ.setdefault("CONNECTION_TIMEOUT_SECONDS", "30")
-os.environ.setdefault("REQUEST_TIMEOUT_SECONDS", "30")
-os.environ.setdefault("RECONNECTION_INITIAL_DELAY_SECONDS", "1")
-os.environ.setdefault("RECONNECTION_MAX_DELAY_SECONDS", "60")
-os.environ.setdefault("RECONNECTION_BACKOFF_MULTIPLIER", "2.0")
-os.environ.setdefault("MAX_CONSECUTIVE_FAILURES", "5")
-os.environ.setdefault("HEALTH_CHECK_INTERVAL_SECONDS", "10")
-os.environ.setdefault("SUBSCRIPTION_TIMEOUT_SECONDS", "5")
+os.environ["CONNECTION_TIMEOUT_SECONDS"] = "30"
+os.environ["REQUEST_TIMEOUT_SECONDS"] = "30"
+os.environ["RECONNECTION_INITIAL_DELAY_SECONDS"] = "1"
+os.environ["RECONNECTION_MAX_DELAY_SECONDS"] = "60"
+os.environ["RECONNECTION_BACKOFF_MULTIPLIER"] = "2.0"
+os.environ["MAX_CONSECUTIVE_FAILURES"] = "5"
+os.environ["HEALTH_CHECK_INTERVAL_SECONDS"] = "10"
+os.environ["SUBSCRIPTION_TIMEOUT_SECONDS"] = "5"
 
 
 class FakeRedis:
@@ -61,11 +61,15 @@ class FakeRedis:
 
     async def smembers(self, key: str) -> set[str]:
         """Get all members of a set."""
-        return self._sets.get(key, set()).copy()
+        if key not in self._sets:
+            return set()
+        return self._sets[key].copy()
 
     async def scard(self, key: str) -> int:
         """Get cardinality of a set."""
-        return len(self._sets.get(key, set()))
+        if key not in self._sets:
+            return 0
+        return len(self._sets[key])
 
     async def srem(self, key: str, *members: str) -> int:
         """Remove members from a set."""
@@ -103,8 +107,8 @@ class FakeRedis:
             # Called with kwargs: hset(key, field="value")
             update_map = kwargs
         else:
-            # Fallback for other cases
-            update_map = mapping or kwargs
+            # Remaining case: positional mapping that is not str/dict/None
+            update_map = mapping if mapping else kwargs
 
         added = sum(1 for k in update_map if k not in self._hashes[key])
         self._hashes[key].update(update_map)
@@ -112,11 +116,15 @@ class FakeRedis:
 
     async def hget(self, key: str, field: str) -> str | None:
         """Get a hash field."""
-        return self._hashes.get(key, {}).get(field)
+        if key not in self._hashes:
+            return None
+        return self._hashes[key].get(field)
 
     async def hgetall(self, key: str) -> dict[str, str]:
         """Get all fields in a hash."""
-        return self._hashes.get(key, {}).copy()
+        if key not in self._hashes:
+            return {}
+        return self._hashes[key].copy()
 
     async def hmget(self, key: str, fields: list[str]) -> list[str | None]:
         """Get multiple field values from a hash."""
@@ -128,7 +136,8 @@ class FakeRedis:
         """Increment a hash field."""
         if key not in self._hashes:
             self._hashes[key] = {}
-        current = int(self._hashes[key].get(field, 0))
+        raw = self._hashes[key].get(field)
+        current = int(raw) if raw is not None else 0
         new_val = current + increment
         self._hashes[key][field] = str(new_val)
         return new_val
@@ -144,18 +153,22 @@ class FakeRedis:
 
     async def hlen(self, key: str) -> int:
         """Get number of fields in a hash."""
-        return len(self._hashes.get(key, {}))
+        if key not in self._hashes:
+            return 0
+        return len(self._hashes[key])
 
     async def incrby(self, key: str, increment: int = 1) -> int:
         """Increment a counter."""
-        current = int(self._data.get(key, 0))
+        raw = self._data.get(key)
+        current = int(raw) if raw is not None else 0
         new_val = current + increment
         self._data[key] = str(new_val)
         return new_val
 
     async def incrbyfloat(self, key: str, increment: float) -> float:
         """Increment a float counter."""
-        current = float(self._data.get(key, 0))
+        raw = self._data.get(key)
+        current = float(raw) if raw is not None else 0.0
         new_val = current + increment
         self._data[key] = str(new_val)
         return new_val
@@ -270,11 +283,15 @@ class FakeRedis:
 
     def dump_set(self, key: str) -> set[str]:
         """Dump contents of a set (test helper)."""
-        return self._sets.get(key, set()).copy()
+        if key not in self._sets:
+            return set()
+        return self._sets[key].copy()
 
     def dump_hash(self, key: str) -> dict[str, str]:
         """Dump contents of a hash (test helper)."""
-        return self._hashes.get(key, {}).copy()
+        if key not in self._hashes:
+            return {}
+        return self._hashes[key].copy()
 
     def dump_string(self, key: str) -> str | None:
         """Dump contents of a string (test helper)."""
@@ -410,8 +427,8 @@ class FakeRedisPipeline:
             # New API with kwargs: hset(key, field="value")
             update_map = kwargs
         else:
-            # Fallback
-            update_map = mapping or kwargs
+            # Remaining case: positional mapping that is not str/dict/None
+            update_map = mapping if mapping else kwargs
 
         self.commands.append(("hset", (key, update_map)))
         return self
@@ -581,31 +598,33 @@ def schema_config_factory(monkeypatch):
 
     def factory(**kwargs) -> RedisSchemaConfig:
         """Create and set a schema config."""
-        config = RedisSchemaConfig(
-            kalshi_market_prefix=kwargs.get("kalshi_market_prefix", "markets:kalshi"),
-            kalshi_weather_prefix=kwargs.get("kalshi_weather_prefix", "weather:kalshi"),
-            kalshi_subscriptions_key=kwargs.get("kalshi_subscriptions_key", "subscriptions:kalshi"),
-            kalshi_subscription_ids_key=kwargs.get("kalshi_subscription_ids_key", "subscription_ids:kalshi"),
-            kalshi_trading_active_key=kwargs.get("kalshi_trading_active_key", "trading_active:kalshi"),
-            kalshi_exchange_active_key=kwargs.get("kalshi_exchange_active_key", "exchange_active:kalshi"),
-            deribit_market_prefix=kwargs.get("deribit_market_prefix", "markets:deribit"),
-            deribit_spot_prefix=kwargs.get("deribit_spot_prefix", "spot:deribit"),
-            deribit_gp_surface_prefix=kwargs.get("deribit_gp_surface_prefix", "surface:deribit"),
-            deribit_gp_metadata_key=kwargs.get("deribit_gp_metadata_key", "metadata:deribit"),
-            deribit_subscriptions_key=kwargs.get("deribit_subscriptions_key", "subscriptions:deribit"),
-            deribit_instrument_lookup_key=kwargs.get("deribit_instrument_lookup_key", "instruments:deribit"),
-            weather_station_prefix=kwargs.get("weather_station_prefix", "stations:weather"),
-            weather_station_history_prefix=kwargs.get("weather_station_history_prefix", "history:weather"),
-            weather_station_mapping_key=kwargs.get("weather_station_mapping_key", "mapping:weather"),
-            weather_forecast_prefix=kwargs.get("weather_forecast_prefix", "forecast:weather"),
-            weather_features_prefix=kwargs.get("weather_features_prefix", "features:weather"),
-            weather_rule_4_trigger_suffix=kwargs.get("weather_rule_4_trigger_suffix", "rule4"),
-            pdf_phase4_filters_key=kwargs.get("pdf_phase4_filters_key", "filters:pdf"),
-            monitoring_status_prefix=kwargs.get("monitoring_status_prefix", "status:monitoring"),
-            monitoring_history_prefix=kwargs.get("monitoring_history_prefix", "history:monitoring"),
-            monitoring_monitor_jobs_prefix=kwargs.get("monitoring_monitor_jobs_prefix", "jobs:monitoring"),
-            cfb_price_prefix=kwargs.get("cfb_price_prefix", "prices:cfb"),
-        )
+        defaults = {
+            "kalshi_market_prefix": "markets:kalshi",
+            "kalshi_weather_prefix": "weather:kalshi",
+            "kalshi_subscriptions_key": "subscriptions:kalshi",
+            "kalshi_subscription_ids_key": "subscription_ids:kalshi",
+            "kalshi_trading_active_key": "trading_active:kalshi",
+            "kalshi_exchange_active_key": "exchange_active:kalshi",
+            "deribit_market_prefix": "markets:deribit",
+            "deribit_spot_prefix": "spot:deribit",
+            "deribit_gp_surface_prefix": "surface:deribit",
+            "deribit_gp_metadata_key": "metadata:deribit",
+            "deribit_subscriptions_key": "subscriptions:deribit",
+            "deribit_instrument_lookup_key": "instruments:deribit",
+            "weather_station_prefix": "stations:weather",
+            "weather_station_history_prefix": "history:weather",
+            "weather_station_mapping_key": "mapping:weather",
+            "weather_forecast_prefix": "forecast:weather",
+            "weather_features_prefix": "features:weather",
+            "weather_rule_4_trigger_suffix": "rule4",
+            "pdf_phase4_filters_key": "filters:pdf",
+            "monitoring_status_prefix": "status:monitoring",
+            "monitoring_history_prefix": "history:monitoring",
+            "monitoring_monitor_jobs_prefix": "jobs:monitoring",
+            "cfb_price_prefix": "prices:cfb",
+        }
+        merged = {**defaults, **kwargs}
+        config = RedisSchemaConfig(**merged)
         # Set as the global default
         monkeypatch.setattr(RedisSchemaConfig, "_instance", config)
         return config

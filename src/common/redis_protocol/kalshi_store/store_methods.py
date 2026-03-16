@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import orjson
 
-from common.truthy import pick_if, pick_truthy
+from common.truthy import pick_if
 
 from ... import time_utils
 from ...config.redis_schema import RedisSchemaConfig
@@ -218,13 +218,16 @@ async def _process_market_for_interpolation(
 
 def _extract_interpolation_fields(store, market_data: Dict[str, Any]) -> Dict[str, Any]:
     """Extract and parse interpolation-related fields from market data."""
+    quality_raw = market_data.get("interpolation_quality_score")
+    error_bid_raw = market_data.get("interp_error_bid")
+    error_ask_raw = market_data.get("interp_error_ask")
     return {
         "interpolation_method": store._string_or_default(market_data.get("interpolation_method")),
         "deribit_points_used": store._int_or_default(market_data.get("deribit_points_used"), None),
-        "interpolation_quality_score": store._float_or_default(market_data.get("interpolation_quality_score"), 0.0),
+        "interpolation_quality_score": float(quality_raw) if quality_raw is not None else None,
         "interpolation_timestamp": store._string_or_default(market_data.get("interpolation_timestamp")),
-        "interp_error_bid": store._float_or_default(market_data.get("interp_error_bid"), 0.0),
-        "interp_error_ask": store._float_or_default(market_data.get("interp_error_ask"), 0.0),
+        "interp_error_bid": float(error_bid_raw) if error_bid_raw is not None else None,
+        "interp_error_ask": float(error_ask_raw) if error_ask_raw is not None else None,
     }
 
 
@@ -331,8 +334,8 @@ def _extract_market_quote(
     if orderbook_payload:
         try:
             orderbook = orjson.loads(orderbook_payload)
-            yes_bids = pick_truthy(orderbook.get("yes_bids"), {})
-            yes_asks = pick_truthy(orderbook.get("yes_asks"), {})
+            yes_bids = orderbook.get("yes_bids")
+            yes_asks = orderbook.get("yes_asks")
             if yes_bids and best_bid_size is None:
                 best_bid_size = next(iter(yes_bids.values()))
             if yes_asks and best_ask_size is None:

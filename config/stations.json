@@ -285,7 +285,6 @@
     "KJFK": {
       "icao": "KJFK",
       "station_code": "KJFK",
-      "city_code": "JFK",
       "name": "New York JFK",
       "latitude": 40.6413,
       "longitude": -73.7781,
@@ -293,8 +292,7 @@
       "isd_station_id": "74486094789",
       "elevation_m": 4.0,
       "coastal_distance_km": 5.0,
-      "urban_intensity": 0.9,
-      "aliases": ["JFK"]
+      "urban_intensity": 0.9
     }
   },
   "market_code_mapping": {

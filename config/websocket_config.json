@@ -25,5 +25,11 @@
     "max_delay_seconds": 60,
     "exponential_base": 2,
     "jitter_factor": 0.1
+  },
+  "service_overrides": {
+    "kalshi": {
+      "ping_interval_seconds": 10,
+      "ping_timeout_seconds": 20
+    }
   }
 }

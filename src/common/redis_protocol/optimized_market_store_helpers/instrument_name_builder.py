@@ -11,6 +11,8 @@ from ...redis_schema import DeribitInstrumentDescriptor, DeribitInstrumentType
 
 logger = logging.getLogger(__name__)
 
+_NOT_AVAILABLE_INSTRUMENT = "NA"
+
 
 class InstrumentNameBuilder:
     """Constructs canonical instrument names from descriptors"""
@@ -60,8 +62,7 @@ class InstrumentNameBuilder:
     def _format_strike_value(strike: Optional[float]) -> str:
         """Render a strike value with stable formatting."""
         if strike is None:
-            _none_guard_value = "NA"
-            return _none_guard_value
+            return _NOT_AVAILABLE_INSTRUMENT
         if float(strike).is_integer():
             return str(int(strike))
         return f"{strike:.8f}".rstrip("0").rstrip(".")

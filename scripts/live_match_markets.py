@@ -71,8 +71,8 @@ def _parse_float(value) -> float | None:
 
 def _poly_market_to_extractor_input(market: dict) -> dict:
     """Convert a Poly market dict from Redis into the format expected by PolyExtractor."""
-    condition_id = market.get("condition_id", "")
-    title = market.get("title", "")
+    condition_id = market["condition_id"]
+    title = market["title"]
     result: dict = {"id": condition_id, "title": title}
 
     description = market.get("description")
@@ -83,7 +83,7 @@ def _poly_market_to_extractor_input(market: dict) -> dict:
     if tokens_str:
         try:
             tokens = orjson.loads(tokens_str)
-            outcomes = [t.get("outcome", "") for t in tokens]
+            outcomes = [t["outcome"] for t in tokens]
             result["tokens"] = str(outcomes)
         except (orjson.JSONDecodeError, TypeError):
             pass
@@ -175,7 +175,9 @@ def _strikes_overlap(
 
 def _get_kalshi_underlying(market: dict) -> str:
     """Extract underlying asset code from Kalshi market."""
-    ticker = market.get("market_ticker", market.get("ticker", ""))
+    ticker = market.get("market_ticker")
+    if ticker is None:
+        ticker = market["ticker"]
     # Parse ticker like KXETHD-26JAN2123-T3509.99
     # Extract ETH from KXETHD
     if ticker.startswith("KX"):
@@ -206,7 +208,7 @@ def match_by_category_and_strike(
     """
     matches: list[tuple[dict, MarketExtraction, dict]] = []
     near_misses: list[dict] = []
-    poly_lookup = {m.get("condition_id", ""): m for m in poly_markets}
+    poly_lookup = {m["condition_id"]: m for m in poly_markets}
 
     # Group poly fields by (category, underlying) for faster lookup
     poly_by_key: dict[tuple[str, str], list[MarketExtraction]] = {}
@@ -236,24 +238,28 @@ def _match_single_kalshi(
     near_misses: list[dict],
 ) -> None:
     """Match a single Kalshi market against all poly groups."""
-    kalshi_category = kalshi.get("category", "").lower()
+    kalshi_category = kalshi["category"].lower()
     kalshi_underlying = _get_kalshi_underlying(kalshi)
     kalshi_floor = _parse_float(kalshi.get("floor_strike"))
     kalshi_cap = _parse_float(kalshi.get("cap_strike"))
-    kalshi_expiry = _parse_iso_datetime(kalshi.get("close_time", ""))
+    kalshi_expiry = _parse_iso_datetime(kalshi["close_time"])
     if kalshi_expiry.tzinfo is None:
         kalshi_expiry = kalshi_expiry.replace(tzinfo=timezone.utc)
 
     key = (kalshi_category, kalshi_underlying)
     kalshi_strikes = (kalshi_floor, kalshi_cap)
-    for fields in poly_by_key.get(key, []):
-        poly_market = poly_lookup.get(fields.market_id, {})
+    if key not in poly_by_key:
+        return
+    for fields in poly_by_key[key]:
+        poly_market = poly_lookup.get(fields.market_id)
+        if poly_market is None:
+            continue
         _classify_match(kalshi, fields, poly_market, kalshi_strikes, kalshi_expiry, matches, near_misses)
 
 
 def _compute_expiry_delta_min(kalshi_expiry: datetime, poly_market: dict) -> float:
     """Compute absolute expiry difference in minutes between two markets."""
-    poly_expiry = _parse_iso_datetime(poly_market.get("end_date", ""))
+    poly_expiry = _parse_iso_datetime(poly_market["end_date"])
     if poly_expiry.tzinfo is None:
         poly_expiry = poly_expiry.replace(tzinfo=timezone.utc)
     return abs((kalshi_expiry - poly_expiry).total_seconds()) / 60.0
@@ -343,7 +349,7 @@ async def main(
         extractor_inputs = [_poly_market_to_extractor_input(m) for m in poly_markets]
         fields = await extractor.extract_batch(extractor_inputs, set(), set(), redis)
         if exclude_crypto:
-            kalshi_markets = [m for m in kalshi_markets if m.get("category", "").lower() != "crypto"]
+            kalshi_markets = [m for m in kalshi_markets if m["category"].lower() != "crypto"]
             fields = [f for f in fields if f.category.lower() != "crypto"]
             logger.info("Excluded crypto: %d Kalshi, %d Poly fields remain", len(kalshi_markets), len(fields))
         matches, near_misses = match_by_category_and_strike(kalshi_markets, fields, poly_markets)

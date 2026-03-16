@@ -17,6 +17,7 @@ from .ownership_helpers import (
 from .price_writer import (
     PriceSignal,
     compute_direction,
+    invalidate_price_cache,
     parse_int,
     publish_market_event_update,
     validate_algo_name,
@@ -34,6 +35,7 @@ __all__ = [
     "clear_stale_markets",
     "compute_direction",
     "filter_valid_signals",
+    "invalidate_price_cache",
     "get_rejection_stats",
     "parse_int",
     "publish_market_event_update",

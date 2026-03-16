@@ -34,7 +34,7 @@ from common.order_response_parser_exceptions import (
     MissingRejectionReasonError,
     MissingTickerError,
 )
-from common.truthy import pick_if, pick_truthy
+from common.truthy import pick_if
 
 from .data_models.trading import (
     OrderAction,
@@ -272,7 +272,7 @@ def _parse_order_fills(
     timestamp: datetime,
     filled_count: int,
 ) -> List[OrderFill]:
-    fills_data = pick_truthy(order_data.get("fills"), [])
+    fills_data = order_data.get("fills")
     if not fills_data:
         return []
 

@@ -20,7 +20,7 @@ class MetricsSectionPrinter:
         """Print message metrics section."""
         self._emit_status_line()
         self._emit_status_line("📈 Message Metrics (Past 60 Seconds):")
-        deribit_messages = utils_coercion.int_or_default(status_data.get("deribit_messages_60s"), 0)
+        deribit_messages = int(status_data["deribit_messages_60s"])
         self._emit_status_line(f"  🟢 Deribit Messages - {deribit_messages:,}")
 
         kalshi_status = utils_coercion.coerce_mapping(status_data.get("kalshi_market_status"))
@@ -28,10 +28,10 @@ class MetricsSectionPrinter:
         if kalshi_trading_active is False:
             self._emit_status_line("  ⚪ Kalshi Messages - N/A (exchange inactive)")
         else:
-            kalshi_messages = utils_coercion.int_or_default(status_data.get("kalshi_messages_60s"), 0)
+            kalshi_messages = int(status_data["kalshi_messages_60s"])
             self._emit_status_line(f"  🟢 Kalshi Messages - {kalshi_messages:,}")
 
-        cfb_msgs = utils_coercion.int_or_default(status_data.get("cfb_messages_60s"), 0)
+        cfb_msgs = int(status_data["cfb_messages_60s"])
         self._emit_status_line(f"  🟢 CFB Messages - {cfb_msgs:,}")
 
     def print_weather_metrics_section(self, status_data: Dict[str, Any]) -> None:
@@ -48,7 +48,7 @@ class MetricsSectionPrinter:
         if asos_source == "off":
             self._emit_status_line("  ⚪ ASOS Temperature Changes - DISABLED")
         else:
-            asos_changes = utils_coercion.int_or_default(status_data.get("asos_messages_65m"), 0)
+            asos_changes = int(status_data["asos_messages_65m"])
             self._emit_status_line(f"  🟢 ASOS Temperature Changes - {asos_changes:,}")
 
     def print_all_health_sections(self, status_data: Dict[str, Any]) -> None:
@@ -65,8 +65,8 @@ class MetricsSectionPrinter:
                 tracker_status.get("status_summary"),
                 "Unknown",
             )
-            running = utils_coercion.bool_or_default(tracker_status.get("running"), False)
-            enabled = utils_coercion.bool_or_default(tracker_status.get("enabled"), False)
+            running = bool(tracker_status["running"])
+            enabled = bool(tracker_status["enabled"])
             if not enabled and not running:
                 status_summary = "🔴 Stopped | Disabled"
             self._emit_status_line(f"  {status_summary}")

@@ -87,10 +87,10 @@ class BatchReader:
                     "t_ask": float(yes_ask) if yes_ask is not None else None,
                     "interpolation_method": str_f(data.get("interpolation_method")),
                     "deribit_points_used": int_f(data.get("deribit_points_used"), None),
-                    "interpolation_quality_score": float_f(data.get("interpolation_quality_score"), 0.0),
+                    "interpolation_quality_score": float_f(data.get("interpolation_quality_score"), None),
                     "interpolation_timestamp": str_f(data.get("interpolation_timestamp")),
-                    "interp_error_bid": float_f(data.get("interp_error_bid"), 0.0),
-                    "interp_error_ask": float_f(data.get("interp_error_ask"), 0.0),
+                    "interp_error_bid": float_f(data.get("interp_error_bid"), None),
+                    "interp_error_ask": float_f(data.get("interp_error_ask"), None),
                 },
             )
         except (ValueError, KeyError):  # Expected data validation or parsing failure  # policy_guard: allow-silent-handler

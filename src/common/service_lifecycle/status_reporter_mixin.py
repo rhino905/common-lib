@@ -73,7 +73,23 @@ class StatusReporterMixin:
         from .status_reporter_helpers.registration_methods import register_shutdown as rd
 
         self.stop_status_tick()
+        if not await self._owns_status_key():
+            logger.info(
+                "Skipping shutdown write for %s: another instance owns the status key (pid=%d)",
+                self._service_name,
+                self._pid,
+            )
+            return
         await rd(self)
+
+    async def _owns_status_key(self) -> bool:
+        """Check if our PID still owns the Redis status key."""
+        redis = await self._get_redis_client()
+        current_pid = await redis.hget(self._status_key, "pid")
+        if current_pid is None:
+            return False
+        pid_str = current_pid.decode() if isinstance(current_pid, bytes) else str(current_pid)
+        return pid_str == str(self._pid)
 
     async def register_ready(self, **metrics: Any) -> None:
         from .status_reporter_helpers.registration_methods import register_ready as rr

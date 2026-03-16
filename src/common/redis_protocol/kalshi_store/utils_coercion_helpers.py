@@ -8,6 +8,8 @@ from typing import Any, Dict, List
 logger = logging.getLogger(__name__)
 
 _DEFAULT_NUMERIC_ERROR_MESSAGE = "Expected numeric value"
+_EMPTY_STRING_FILL = ""
+_ZERO_INT_FILL = 0
 
 
 def coerce_mapping(candidate: Any) -> Dict[str, Any]:
@@ -51,7 +53,7 @@ def coerce_sequence(candidate: Any) -> List[Any]:
     return []
 
 
-def string_or_default(value: Any, fill_value: str = "", *, trim: bool = False) -> str:
+def string_or_default(value: Any, fill_value: str = _EMPTY_STRING_FILL, *, trim: bool = False) -> str:
     """Coerce value to string with optional whitespace trimming and byte decoding."""
     if isinstance(value, str):
         return value.strip() if trim else value
@@ -64,7 +66,7 @@ def string_or_default(value: Any, fill_value: str = "", *, trim: bool = False) -
     return coerced.strip() if trim else coerced
 
 
-def int_or_default(value: Any, fill_value: int = 0) -> int:
+def int_or_default(value: Any, fill_value: int = _ZERO_INT_FILL) -> int:
     """Public wrapper for int coercion helper."""
     if value is None:
         return fill_value

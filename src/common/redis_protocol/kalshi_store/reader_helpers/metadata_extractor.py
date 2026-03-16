@@ -22,6 +22,8 @@ from .metadataextractor_helpers import (
 )
 from .metadataextractor_helpers import type_converter as _type_converter_mod
 
+_EMPTY_STRING_FILL = ""
+
 
 class MetadataExtractor:
     """Parse and extract market metadata from Redis hashes"""
@@ -35,7 +37,7 @@ class MetadataExtractor:
         )
 
     @staticmethod
-    def string_or_default(value: Any, fill_value: str = "") -> str:
+    def string_or_default(value: Any, fill_value: str = _EMPTY_STRING_FILL) -> str:
         """Convert value to string or return fill value"""
         return string_or_default(value, fill_value)
 

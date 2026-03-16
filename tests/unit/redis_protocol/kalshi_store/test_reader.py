@@ -75,7 +75,10 @@ class DummySnapshotReader:
         self.subscribed = subscribed if subscribed is not None else {"KXHIGHTEST"}
 
     async def get_market_snapshot(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
-        return {"ticker": args[2], "include_orderbook": kwargs.get("include_orderbook", True)}
+        include_ob = kwargs.get("include_orderbook")
+        if include_ob is None:
+            include_ob = True
+        return {"ticker": args[2], "include_orderbook": include_ob}
 
     async def get_market_metadata(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
         return {"meta": "value"}

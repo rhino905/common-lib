@@ -97,9 +97,12 @@ async def clear_stale_markets(
 
     if stale_tickers:
         pipe = redis.pipeline(transaction=False)
+        from .price_writer import invalidate_price_cache  # policy_guard: allow-import-outside-toplevel
+
         for ticker in stale_tickers:
             market_key = key_builder(ticker)
             pipe.hdel(market_key, *all_fields)
+            invalidate_price_cache(market_key, algo)
         await with_redis_retry(
             lambda: ensure_awaitable(pipe.execute()),
             context=f"pipeline_hdel_stale:{algo}",

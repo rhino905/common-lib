@@ -18,7 +18,9 @@ class _FakeRedis:
         self.pipeline_calls: List[Tuple[str, Tuple[Any, ...]]] = []
 
     async def hgetall(self, key: str):
-        return self.store.get(key, {})
+        if key not in self.store:
+            return {}
+        return self.store[key]
 
     def pipeline(self):
         return _FakePipeline(self)
@@ -34,18 +36,24 @@ class _FakePipeline:
         if mapping is not None:
             self.commands.append(("hset", (key,)))
             self.redis.pipeline_calls.append(("hset", (key,)))
-            self.redis.store.setdefault(key, {}).update(mapping)
+            if key not in self.redis.store:
+                self.redis.store[key] = {}
+            self.redis.store[key].update(mapping)
         else:
             self.commands.append(("hset", (key, field, value)))
             self.redis.pipeline_calls.append(("hset", (key, field, value)))
-            self.redis.store.setdefault(key, {})[field] = value
+            if key not in self.redis.store:
+                self.redis.store[key] = {}
+            self.redis.store[key][field] = value
         return self
 
     def hdel(self, key: str, *fields: str):
         self.commands.append(("hdel", (key, fields)))
         self.redis.pipeline_calls.append(("hdel", (key, fields)))
         for field in fields:
-            self.redis.store.setdefault(key, {}).pop(field, None)
+            if key not in self.redis.store:
+                self.redis.store[key] = {}
+            self.redis.store[key].pop(field, None)
         return self
 
     def exists(self, key: str):

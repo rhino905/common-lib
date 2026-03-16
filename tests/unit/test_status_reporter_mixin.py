@@ -227,7 +227,9 @@ async def test_register_failed(test_service, mock_redis):
 
 @pytest.mark.asyncio
 async def test_register_shutdown_sets_stopped(test_service, mock_redis):
-    """Verify shutdown sequence sets STOPPED status."""
+    """Verify shutdown sequence sets STOPPED status when PID matches."""
+    # Mock hget to return our PID (ownership check)
+    mock_redis.hget = AsyncMock(return_value=str(test_service._pid).encode())
     await test_service.register_shutdown()
 
     # Should have two calls: STOPPING and STOPPED
@@ -240,6 +242,29 @@ async def test_register_shutdown_sets_stopped(test_service, mock_redis):
     final_call = unified_calls[-1]
     mapping = final_call[1]["mapping"]
     assert mapping["status"] == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_register_shutdown_skips_when_pid_mismatch(test_service, mock_redis):
+    """Verify shutdown is skipped when another instance owns the status key."""
+    mock_redis.hget = AsyncMock(return_value=b"99999")
+    await test_service.register_shutdown()
+
+    # No STOPPING/STOPPED calls should be made
+    calls = [call for call in mock_redis.hset.call_args_list]
+    unified_calls = [call for call in calls if call[0][0] == "ops:status:TEST_SERVICE"]
+    assert len(unified_calls) == 0
+
+
+@pytest.mark.asyncio
+async def test_register_shutdown_skips_when_key_deleted(test_service, mock_redis):
+    """Verify shutdown is skipped when status key has been deleted."""
+    mock_redis.hget = AsyncMock(return_value=None)
+    await test_service.register_shutdown()
+
+    calls = [call for call in mock_redis.hset.call_args_list]
+    unified_calls = [call for call in calls if call[0][0] == "ops:status:TEST_SERVICE"]
+    assert len(unified_calls) == 0
 
 
 @pytest.mark.asyncio

@@ -28,7 +28,9 @@ async def test_connection_acquisition_happy_and_error_paths():
 
     async def ensure():
         state["ensure_calls"] += 1
-        return state.get("ensure_ok", True)
+        if "ensure_ok" not in state:
+            return True
+        return state["ensure_ok"]
 
     async def ping(client):
         return state["ping_result"]

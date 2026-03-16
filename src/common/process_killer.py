@@ -23,6 +23,8 @@ from common.config import env_bool
 
 from .connection_config import ConnectionConfig
 
+_UNKNOWN_PROCESS_NAME = "unknown"
+
 # Lazy load configuration to avoid requiring env vars at import time
 _config: ConnectionConfig | None = None
 
@@ -394,16 +396,14 @@ def _force_kill(proc, psutil, service_name: str) -> bool:
 def _safe_pid(proc) -> str:
     """Access process pid with fail-fast validation."""
     if proc is None:
-        _none_guard_value = "unknown"
-        return _none_guard_value
+        return _UNKNOWN_PROCESS_NAME
     try:
         pid = getattr(proc, "pid", None)
     except (AttributeError, RuntimeError, OSError):  # Best-effort cleanup operation  # policy_guard: allow-silent-handler
         logger.debug("Best-effort cleanup operation")
-        return "unknown"
+        return _UNKNOWN_PROCESS_NAME
     if pid is None:
-        _none_guard_value = "unknown"
-        return _none_guard_value
+        return _UNKNOWN_PROCESS_NAME
     try:
         return str(pid)
     except (
@@ -412,4 +412,4 @@ def _safe_pid(proc) -> str:
         AttributeError,
     ) as exc:  # Expected data validation or parsing failure  # policy_guard: allow-silent-handler
         logger.warning("Failed to convert PID to string: pid=%r, error=%s", pid, exc)
-        return "unknown"
+        return _UNKNOWN_PROCESS_NAME

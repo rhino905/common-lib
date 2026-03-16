@@ -40,7 +40,8 @@ class _StubMetadataExtractor:
 
     def sync_top_of_book_fields(self, snapshot):
         self.synced = True
-        snapshot["yes_bid"] = snapshot.get("yes_bid", "synced")
+        if "yes_bid" not in snapshot:
+            snapshot["yes_bid"] = "synced"
 
 
 class _StubMetadataAdapter:

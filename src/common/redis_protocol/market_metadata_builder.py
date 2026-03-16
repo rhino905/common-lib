@@ -70,12 +70,12 @@ _FP_FIELDS = {
 }
 
 _CENTS_PER_DOLLAR = 100
+_EMPTY_METADATA_VALUE = ""
 
 
 def _stringify(value: Any) -> str:
     if value is None:
-        _none_guard_value = ""
-        return _none_guard_value
+        return _EMPTY_METADATA_VALUE
     if isinstance(value, bool):
         if value:
             return "true"
