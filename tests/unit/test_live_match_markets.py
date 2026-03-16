@@ -535,8 +535,15 @@ class TestMain:
         mock_extractor.extract_batch = AsyncMock(return_value=[])
         with patch.object(_module, "Redis") as mock_redis_cls:
             mock_redis_cls.from_url.return_value = mock_redis
-            with patch.object(_module, "fetch_kalshi_from_redis", new_callable=AsyncMock, return_value=[{"id": "1"}]):
-                with patch.object(_module, "fetch_poly_from_redis", new_callable=AsyncMock, return_value=[{"id": "p1"}]):
+            with patch.object(
+                _module,
+                "fetch_kalshi_from_redis",
+                new_callable=AsyncMock,
+                return_value=[{"id": "1", "category": "weather", "market_ticker": "KXHIGHNYC-25JAN01", "close_time": "2025-01-15"}],
+            ):
+                with patch.object(
+                    _module, "fetch_poly_from_redis", new_callable=AsyncMock, return_value=[{"condition_id": "p1", "title": "Test"}]
+                ):
                     _llm_extractor.PolyExtractor.return_value = mock_extractor
                     await main("redis://localhost")
 
@@ -556,6 +563,8 @@ class TestMain:
                 new_callable=AsyncMock,
                 return_value=[{"category": "crypto", "market_ticker": "KXETHD", "close_time": "2025-01-15"}],
             ):
-                with patch.object(_module, "fetch_poly_from_redis", new_callable=AsyncMock, return_value=[{"id": "p1"}]):
+                with patch.object(
+                    _module, "fetch_poly_from_redis", new_callable=AsyncMock, return_value=[{"condition_id": "p1", "title": "ETH Market"}]
+                ):
                     _llm_extractor.PolyExtractor.return_value = mock_extractor
                     await main("redis://localhost", exclude_crypto=True)

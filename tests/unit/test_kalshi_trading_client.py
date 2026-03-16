@@ -200,7 +200,7 @@ def config_dict():
             "retry_delay_seconds": 2,
             "historical_start_date": "2024-01-15",
         },
-        "market_filters": {"ticker_pattern": "KXHIGH*", "supported_rules": ["rule_3"]},
+        "market_filters": {"ticker_pattern": "KXHIGH*", "supported_rules": ["rule_3"], "supported_categories": ["weather", "binary"]},
     }
 
 

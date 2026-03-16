@@ -84,10 +84,12 @@ class StatusReporterMixin:
 
     async def _owns_status_key(self) -> bool:
         """Check if our PID still owns the Redis status key."""
+        from common.redis_protocol.typing import ensure_awaitable
+
         redis = await self._get_redis_client()
-        current_pid = await redis.hget(self._status_key, "pid")
+        current_pid = await ensure_awaitable(redis.hget(self._status_key, "pid"))
         if current_pid is None:
-            return False
+            return current_pid is not None
         pid_str = current_pid.decode() if isinstance(current_pid, bytes) else str(current_pid)
         return pid_str == str(self._pid)
 

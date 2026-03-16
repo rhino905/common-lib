@@ -175,9 +175,7 @@ def _strikes_overlap(
 
 def _get_kalshi_underlying(market: dict) -> str:
     """Extract underlying asset code from Kalshi market."""
-    ticker = market.get("market_ticker")
-    if ticker is None:
-        ticker = market["ticker"]
+    ticker = market.get("market_ticker") or market.get("ticker", "")
     # Parse ticker like KXETHD-26JAN2123-T3509.99
     # Extract ETH from KXETHD
     if ticker.startswith("KX"):

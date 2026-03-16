@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from common.llm_extractor import MarketExtraction
 
 
@@ -11,36 +13,24 @@ def print_field_extraction_results(fields: list[MarketExtraction]) -> None:
     print(f"EXTRACTED FIELDS FOR {len(fields)} POLY MARKETS")
     print("=" * 80)
 
-    # Category distribution
-    categories: dict[str, int] = {}
-    for f in fields:
-        if f.category in categories:
-            categories[f.category] += 1
-        else:
-            categories[f.category] = 1
-
+    categories = Counter(f.category for f in fields)
     print("\nCategory distribution:")
-    for cat, count in sorted(categories.items(), key=lambda x: -x[1]):
+    for cat, count in categories.most_common():
         print(f"  {cat}: {count}")
 
-    # Underlying distribution (top 20)
-    underlyings: dict[str, int] = {}
-    for f in fields:
-        if f.underlying in underlyings:
-            underlyings[f.underlying] += 1
-        else:
-            underlyings[f.underlying] = 1
-
+    underlyings = Counter(f.underlying for f in fields)
     print("\nTop underlyings:")
-    for underlying, count in sorted(underlyings.items(), key=lambda x: -x[1])[:20]:
+    for underlying, count in underlyings.most_common(20):
         print(f"  {underlying}: {count}")
 
-    # Sample extractions
     print("\nSample extractions:")
     for f in fields[:10]:
-        floor_str = f"floor={f.floor_strike}" if f.floor_strike is not None else ""
-        cap_str = f"cap={f.cap_strike}" if f.cap_strike is not None else ""
-        strike_str = ", ".join(filter(None, [floor_str, cap_str])) if floor_str or cap_str else "no strikes"
+        parts = []
+        if f.floor_strike is not None:
+            parts.append(f"floor={f.floor_strike}")
+        if f.cap_strike is not None:
+            parts.append(f"cap={f.cap_strike}")
+        strike_str = ", ".join(parts) if parts else "no strikes"
         print(f"  [{f.category}] {f.underlying} ({strike_str})")
 
 

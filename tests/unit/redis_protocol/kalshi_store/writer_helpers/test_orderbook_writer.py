@@ -257,7 +257,7 @@ class TestUserDataWriter:
     async def test_update_user_fill_redis_error(self, writer, mock_redis, mock_pipe):
         from redis import RedisError
 
-        msg = {"msg": {"ticker": "ABC", "trade_id": "123", "side": "yes", "yes_price": 50}}
+        msg = {"msg": {"ticker": "ABC", "trade_id": "123", "side": "yes", "action": "buy", "count": 10, "yes_price": 50}}
         mock_pipe.execute = AsyncMock(side_effect=RedisError("connection error"))
 
         result = await writer.update_user_fill(msg)
@@ -308,6 +308,12 @@ class TestUserDataWriter:
             "ticker": "ABC",
             "order_id": "456",
             "status": "open",
+            "action": "buy",
+            "side": "yes",
+            "type": "limit",
+            "count": 10,
+            "remaining_count": 10,
+            "price": 50,
         }
 
         result = await writer.update_user_order(msg)
@@ -318,7 +324,19 @@ class TestUserDataWriter:
     async def test_update_user_order_redis_error(self, writer, mock_redis, mock_pipe):
         from redis import RedisError
 
-        msg = {"msg": {"ticker": "ABC", "order_id": "456", "status": "open"}}
+        msg = {
+            "msg": {
+                "ticker": "ABC",
+                "order_id": "456",
+                "status": "open",
+                "action": "buy",
+                "side": "yes",
+                "type": "limit",
+                "count": 10,
+                "remaining_count": 10,
+                "price": 50,
+            }
+        }
         mock_pipe.execute = AsyncMock(side_effect=RedisError("connection error"))
 
         result = await writer.update_user_order(msg)

@@ -218,7 +218,7 @@ def test_extract_interpolation_fields_handles_missing():
 
     assert result["interpolation_method"] == ""
     assert result["deribit_points_used"] is None
-    assert result["interpolation_quality_score"] == 0.0
+    assert result["interpolation_quality_score"] is None
 
 
 def test_parse_bid_ask_prices_returns_floats():
