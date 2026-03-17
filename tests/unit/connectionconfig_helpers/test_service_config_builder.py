@@ -22,6 +22,9 @@ TEST_HEARTBEAT_INTERVAL = 60
 TEST_PING_INTERVAL = 25
 TEST_PING_TIMEOUT = 5
 TEST_CLOSE_TIMEOUT = 5
+TEST_ACTIVITY_CHECK_INTERVAL = 10
+TEST_ACTIVITY_IDLE_THRESHOLD = 30
+TEST_ACTIVITY_DEAD_THRESHOLD = 60
 
 TEST_CFB_CONNECTION_TIMEOUT = 25
 TEST_CFB_REQUEST_TIMEOUT = 15
@@ -58,6 +61,9 @@ def _make_flat_ws_config() -> dict:
             "ping_interval_seconds": TEST_PING_INTERVAL,
             "ping_timeout_seconds": TEST_PING_TIMEOUT,
             "close_timeout_seconds": TEST_CLOSE_TIMEOUT,
+            "activity_check_interval_seconds": TEST_ACTIVITY_CHECK_INTERVAL,
+            "activity_idle_threshold_seconds": TEST_ACTIVITY_IDLE_THRESHOLD,
+            "activity_dead_threshold_seconds": TEST_ACTIVITY_DEAD_THRESHOLD,
         },
         "subscription": {
             "timeout_seconds": TEST_SUBSCRIPTION_TIMEOUT,
@@ -85,6 +91,9 @@ class TestBuildWebsocketConfig:
         assert result["ping_interval_seconds"] == TEST_PING_INTERVAL
         assert result["ping_timeout_seconds"] == TEST_PING_TIMEOUT
         assert result["close_timeout_seconds"] == TEST_CLOSE_TIMEOUT
+        assert result["activity_check_interval_seconds"] == TEST_ACTIVITY_CHECK_INTERVAL
+        assert result["activity_idle_threshold_seconds"] == TEST_ACTIVITY_IDLE_THRESHOLD
+        assert result["activity_dead_threshold_seconds"] == TEST_ACTIVITY_DEAD_THRESHOLD
 
     def test_raises_key_error_when_missing_connection_key(self) -> None:
         """Raises KeyError when connection key is missing."""

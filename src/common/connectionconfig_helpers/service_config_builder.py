@@ -29,6 +29,9 @@ def build_websocket_config(ws_config: Dict[str, Any]) -> Dict[str, Any]:
         "ping_interval_seconds": conn["ping_interval_seconds"],
         "ping_timeout_seconds": conn["ping_timeout_seconds"],
         "close_timeout_seconds": conn["close_timeout_seconds"],
+        "activity_check_interval_seconds": conn["activity_check_interval_seconds"],
+        "activity_idle_threshold_seconds": conn["activity_idle_threshold_seconds"],
+        "activity_dead_threshold_seconds": conn["activity_dead_threshold_seconds"],
     }
 
 

@@ -64,6 +64,11 @@ class ConnectionConfig:
     ping_timeout_seconds: Optional[int] = None
     close_timeout_seconds: Optional[int] = None
 
+    # Activity-based keepalive configuration (optional, service-specific)
+    activity_check_interval_seconds: Optional[int] = None
+    activity_idle_threshold_seconds: Optional[int] = None
+    activity_dead_threshold_seconds: Optional[int] = None
+
 
 def get_connection_config(service_name: str | None = None) -> ConnectionConfig:
     """
