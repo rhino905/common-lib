@@ -22,14 +22,12 @@ class KalshiOrderbookProcessor:
         self,
         redis_connection_manager: RedisConnectionManager,
         logger_instance: logging.Logger,
-        update_trade_prices_callback: Any,
     ):
         self._connection_manager = redis_connection_manager
         self._logger = logger_instance
-        self._update_trade_prices_callback = update_trade_prices_callback
         self._cache: "OrderbookCache | None" = None
-        self._snapshot_processor = SnapshotProcessor(update_trade_prices_callback)
-        self._delta_processor = DeltaProcessor(update_trade_prices_callback)
+        self._snapshot_processor = SnapshotProcessor()
+        self._delta_processor = DeltaProcessor()
         self._market_key_cache: Dict[str, str] = {}
 
     def set_cache(self, cache: "OrderbookCache") -> None:

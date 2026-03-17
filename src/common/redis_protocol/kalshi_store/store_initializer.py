@@ -105,16 +105,6 @@ def _apply_core_components(
     store.set_cleaner(cleaner)
 
 
-def _build_trade_price_callback(store: "KalshiStore"):
-    async def _dynamic_update_trade_prices(ticker: str, bid: Optional[float], ask: Optional[float]):
-        """Wrapper that looks up the current _update_trade_prices_for_market method."""
-        callback = getattr(store, "_update_trade_prices_for_market", None)
-        if callback:
-            await callback(ticker, bid, ask)
-
-    return _dynamic_update_trade_prices
-
-
 def _apply_delegators(store: "KalshiStore", delegators: "DelegatorSet") -> None:
     store.set_property_mgr(delegators.property_mgr)
     store.set_conn_delegator(delegators.conn_delegator)
@@ -132,5 +122,4 @@ def _build_orderbook_processor(connection: RedisConnectionManager, store: "Kalsh
     return KalshiOrderbookProcessor(
         redis_connection_manager=connection,
         logger_instance=store.logger,
-        update_trade_prices_callback=_build_trade_price_callback(store),
     )

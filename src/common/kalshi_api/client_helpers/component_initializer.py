@@ -1,5 +1,7 @@
 """Initialize KalshiClient components and handle series operations."""
 
+from __future__ import annotations
+
 from typing import Any, Dict, List, Optional
 
 from common.api_response_validators import validate_series_response
@@ -66,6 +68,17 @@ class SeriesOperations:
             return validate_series_response(payload)
         except ValueError as exc:
             raise KalshiClientError("Kalshi series response invalid") from exc
+
+    async def get_series_detail(self, series_ticker: str) -> Dict[str, Any]:
+        """Get details for a single series."""
+        if not series_ticker:
+            raise KalshiClientError("Series ticker must be provided")
+        payload = await self.client.api_request(
+            method="GET",
+            path=f"/trade-api/v2/series/{series_ticker}",
+            operation_name="get_series_detail",
+        )
+        return payload
 
     @staticmethod
     def _build_params(category: Optional[str]) -> Dict[str, Any]:

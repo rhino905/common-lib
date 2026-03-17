@@ -14,7 +14,6 @@ def _make_processor() -> KalshiOrderbookProcessor:
     return KalshiOrderbookProcessor(
         redis_connection_manager=connection_manager,
         logger_instance=MagicMock(),
-        update_trade_prices_callback=AsyncMock(),
     )
 
 
@@ -86,9 +85,7 @@ async def test_process_orderbook_delta_inits_missing_json(monkeypatch) -> None:
 
     # Mock the delta processor's methods
     store_optional_mock = AsyncMock()
-    update_prices_mock = AsyncMock()
     store._orderbook._delta_processor._store_optional_field = store_optional_mock
-    store._orderbook._update_trade_prices_callback = update_prices_mock
 
     result = await store._orderbook.process_delta(
         redis=redis,
@@ -338,7 +335,6 @@ async def test_processor_ensure_redis_connection_returns_false_on_runtime_error(
     processor = KalshiOrderbookProcessor(
         redis_connection_manager=connection_manager,
         logger_instance=MagicMock(),
-        update_trade_prices_callback=AsyncMock(),
     )
     result = await processor._ensure_redis_connection()
     assert result is False

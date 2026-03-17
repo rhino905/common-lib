@@ -83,20 +83,21 @@ def _service_graceful_overrides() -> dict[str, int]:
 # Note: Patterns should be specific to avoid false matches with multiprocessing
 # parameter names (e.g., 'tracker_fd') or unrelated processes
 SERVICE_PROCESS_PATTERNS = {
-    "kalshi": ["-m src.kalshi", "src.kalshi", "src/kalshi/"],
-    "deribit": ["-m src.deribit", "src.deribit", "src/deribit/"],
-    "monitor": ["-m src.monitor", "src.monitor", "src/monitor/", "simple_monitor"],
-    "cfb": ["-m src.cfb", "src.cfb", "src/cfb/"],
-    "weather": ["-m src.weather", "src.weather", "src/weather/"],
-    "tracker": ["-m src.tracker", "src.tracker", "src/tracker/"],
-    "price_alert": ["-m src.price_alert", "src.price_alert", "src/price_alert/"],
-    "pdf": ["-m src.pdf", "src.pdf", "src/pdf/"],
-    "poly": ["-m src.poly", "src.poly", "src/poly/"],
-    "structure": ["-m src.structure", "src.structure", "src/structure/"],
-    "web": ["-m src.web", "src.web"],
-    "crossarb": ["-m src.crossarb", "src.crossarb", "src/crossarb/"],
-    "edge": ["-m src.edge", "src.edge", "src/edge/"],
-    "peak": ["-m src.peak", "src.peak", "src/peak/"],
+    "kalshi": ["-m kalshi", "-m src.kalshi"],
+    "deribit": ["-m deribit", "-m src.deribit"],
+    "monitor": ["-m monitor", "-m src.monitor"],
+    "cfb": ["-m cfb", "-m src.cfb"],
+    "weather": ["-m weather", "-m src.weather"],
+    "tracker": ["-m tracker", "-m src.tracker"],
+    "price_alert": ["-m price_alert", "-m src.price_alert"],
+    "pdf": ["-m pdf", "-m src.pdf"],
+    "poly": ["-m poly", "-m src.poly"],
+    "structure": ["-m structure", "-m src.structure"],
+    "web": ["-m web", "-m src.web"],
+    "crossarb": ["-m crossarb", "-m src.crossarb"],
+    "edge": ["-m edge", "-m src.edge"],
+    "peak": ["-m peak", "-m src.peak"],
+    "claude_runner": ["-m claude_runner", "-m src.claude_runner"],
 }
 
 

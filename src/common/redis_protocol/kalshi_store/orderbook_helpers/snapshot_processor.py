@@ -30,17 +30,12 @@ logger = logging.getLogger(__name__)
 class SnapshotProcessor:
     """Processes orderbook snapshot updates"""
 
-    def __init__(self, update_trade_prices_callback: Any):
-        self._update_trade_prices_callback = update_trade_prices_callback
+    def __init__(self):
         self._cache: OrderbookCache | None = None
 
     def set_cache(self, cache: OrderbookCache) -> None:
         """Attach the in-memory cache for orderbook tracking."""
         self._cache = cache
-
-    def get_update_callback(self) -> Any:
-        """Return the callback responsible for publishing trade prices."""
-        return self._update_trade_prices_callback
 
     def _extract_best_prices(self, orderbook_sides: Dict[str, Any]) -> tuple[Any, Any, Any, Any]:
         """Extract best bid/ask prices and sizes from orderbook."""
@@ -137,8 +132,6 @@ class SnapshotProcessor:
         else:
             await self._write_to_redis(redis, market_key, market_ticker, timestamp, combined, best_price_fields)
 
-        callback = self.get_update_callback()
-        await callback(market_ticker, yes_bid_price, yes_ask_price)
         return True
 
 

@@ -1,7 +1,7 @@
 """Helper functions for KalshiStore dependency creation."""
 
 import logging
-from typing import Callable, Optional
+from typing import Optional
 
 from redis.asyncio import Redis
 
@@ -32,7 +32,6 @@ def create_core_components(
     redis: Optional[Redis],
     service_prefix: Optional[str],
     weather_resolver: WeatherStationResolver,
-    update_trade_prices_callback: Callable,
 ) -> dict:
     """Create core component instances."""
     connection = RedisConnectionManager(logger=logger, redis=redis)
@@ -64,7 +63,6 @@ def create_core_components(
     orderbook = KalshiOrderbookProcessor(
         redis_connection_manager=connection,
         logger_instance=logger,
-        update_trade_prices_callback=update_trade_prices_callback,
     )
 
     return {

@@ -22,42 +22,31 @@ from common.redis_protocol.trade_store.store_helpers.dependency_resolver import 
 
 
 @pytest.mark.asyncio
-async def test_connection_acquisition_success_and_ping_retry():
+async def test_connection_acquisition_returns_existing_client():
     connection = SimpleNamespace(initialized=True)
     helper = ConnectionAcquisitionHelper(logging.getLogger(__name__), connection)
     redis_client = object()
 
-    async def ensure():
-        return True
-
-    async def ping(_redis):
-        return True, False
-
-    result = await helper.get_redis(lambda: redis_client, ensure, ping)
+    result = await helper.get_redis(lambda: redis_client, None)
     assert result is redis_client
 
 
 @pytest.mark.asyncio
-async def test_connection_acquisition_handles_missing_redis_and_ping_failure():
+async def test_connection_acquisition_handles_missing_and_existing_redis():
     connection = SimpleNamespace(initialized=False)
     helper = ConnectionAcquisitionHelper(logging.getLogger(__name__), connection)
 
     async def ensure():
         return False
 
-    async def ping(_redis):
-        return False, True
-
     with pytest.raises(TradeStoreError):
-        await helper.get_redis(lambda: None, ensure, ping)
+        await helper.get_redis(lambda: None, ensure)
 
+    # When a client exists, get_redis returns it directly
     connection.initialized = True
-    with pytest.raises(TradeStoreError):
-
-        async def ensure_ok():
-            return True
-
-        await helper.get_redis(lambda: object(), ensure_ok, ping)
+    client = object()
+    result = await helper.get_redis(lambda: client, ensure)
+    assert result is client
 
 
 def test_retry_policy_factory_clamps_values():

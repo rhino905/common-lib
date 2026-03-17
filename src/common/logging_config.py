@@ -65,7 +65,7 @@ def setup_logging(service_name: Optional[str] = None, *, log_to_file: bool = Tru
         console_handler.setLevel(logging.INFO if managed_by_monitor else logging.DEBUG)
         root_logger.addHandler(console_handler)
 
-        if service_name and not managed_by_monitor and log_to_file:
+        if service_name and log_to_file:
             logs_dir = Path.cwd() / "logs"
             logs_dir.mkdir(parents=True, exist_ok=True)
             file_handler = logging.FileHandler(logs_dir / f"{service_name}.log", mode="w")

@@ -220,6 +220,68 @@ class OrderOperations:
         )
         return _parse_batch_response(response, order_requests)
 
+    async def amend_order(
+        self, order_id: str, *, price_cents: Optional[int] = None, count: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Amend an existing order's price or count."""
+        if not order_id:
+            raise KalshiClientError("Order ID must be provided for amendment")
+        if price_cents is None and count is None:
+            raise KalshiClientError("At least one of price_cents or count must be provided")
+        pairs = [("price", price_cents), ("count", count)]
+        payload: Dict[str, Any] = {k: v for k, v in pairs if v is not None}
+        return await self._execute_order_request(
+            "POST", f"/trade-api/v2/portfolio/orders/{order_id}/amend", payload, "amend_order")
+
+    async def decrease_order(
+        self, order_id: str, *, reduce_by: Optional[int] = None, reduce_to: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Decrease an existing order's size."""
+        if not order_id:
+            raise KalshiClientError("Order ID must be provided for decrease")
+        if reduce_by is not None and reduce_to is not None:
+            raise KalshiClientError("Provide exactly one of reduce_by or reduce_to, not both")
+        if reduce_by is None and reduce_to is None:
+            raise KalshiClientError("Provide exactly one of reduce_by or reduce_to")
+        payload: Dict[str, Any] = {"reduce_by": reduce_by} if reduce_by is not None else {"reduce_to": reduce_to}
+        return await self._execute_order_request(
+            "POST", f"/trade-api/v2/portfolio/orders/{order_id}/decrease", payload, "decrease_order")
+
+    async def batch_cancel_orders(self, order_ids: List[str]) -> Dict[str, Any]:
+        """Cancel multiple orders in a single API call."""
+        if len(order_ids) < _MIN_BATCH_SIZE:
+            raise KalshiClientError("Batch must contain at least one order ID")
+        if len(order_ids) > _MAX_BATCH_SIZE:
+            raise KalshiClientError(f"Batch size {len(order_ids)} exceeds maximum of {_MAX_BATCH_SIZE}")
+        if not all(order_ids):
+            raise KalshiClientError("All order IDs must be non-empty strings")
+        return await self._execute_order_request(
+            "DELETE", "/trade-api/v2/portfolio/orders/batched", {"ids": order_ids}, "batch_cancel_orders")
+
+    async def get_queue_position(self, order_id: str) -> Dict[str, Any]:
+        """Get queue position for a single order."""
+        if not order_id:
+            raise KalshiClientError("Order ID must be provided")
+        return await self._execute_order_request(
+            "GET", f"/trade-api/v2/portfolio/orders/{order_id}/queue_position", None, "get_queue_position")
+
+    async def get_queue_positions(self, order_ids: List[str]) -> Dict[str, Any]:
+        """Get queue positions for multiple orders."""
+        _validate_order_id_list(order_ids)
+        _path = "/trade-api/v2/portfolio/orders/queue_positions"
+        ctx = self._request_builder.build_request_context(
+            method="GET", path=_path, params={"order_ids": ",".join(order_ids)},
+            json_payload=None, operation_name="get_queue_positions")
+        return await self._request_builder.execute_request(ctx[0], ctx[1], ctx[2], _path, ctx[3])
+
+
+def _validate_order_id_list(order_ids: List[str]) -> None:
+    """Validate a list of order IDs is non-empty with no blank entries."""
+    if not order_ids:
+        raise KalshiClientError("At least one order ID must be provided")
+    if not all(order_ids):
+        raise KalshiClientError("All order IDs must be non-empty strings")
+
 
 def _build_batch_payloads(order_requests: List[OrderRequest]) -> List[Dict[str, Any]]:
     """Build order payloads for a batch request."""

@@ -7,7 +7,7 @@ reducing the number of direct instantiations in the main class.
 
 import logging
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Optional
 
 from redis.asyncio import Redis
 
@@ -61,7 +61,6 @@ def create_dependencies(
     redis: Optional[Redis],
     service_prefix: Optional[str],
     weather_resolver: WeatherStationResolver,
-    update_trade_prices_callback: Callable,
 ) -> KalshiStoreDependencies:
     """
     Create all core dependencies for KalshiStore.
@@ -71,13 +70,12 @@ def create_dependencies(
         redis: Optional Redis client
         service_prefix: Service prefix ('rest' or 'ws')
         weather_resolver: Weather station resolver instance
-        update_trade_prices_callback: Callback for trade price updates
 
     Returns:
         KalshiStoreDependencies container with all components wired together
     """
     # Create core components
-    core = factory_helpers.create_core_components(logger, redis, service_prefix, weather_resolver, update_trade_prices_callback)
+    core = factory_helpers.create_core_components(logger, redis, service_prefix, weather_resolver)
 
     # Create delegators
     delegators = factory_helpers.create_delegators(core, weather_resolver)

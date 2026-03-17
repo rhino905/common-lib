@@ -33,7 +33,6 @@ if os.environ.get("REFERENCE_UNUSED_MODULES") in ("1", "true"):
     import common.redis_protocol.kalshi_store.orderbook_helpers.delta_processor_helpers
     import common.redis_protocol.kalshi_store.orderbook_helpers.message_processing.normalizer
     import common.redis_protocol.kalshi_store.orderbook_helpers.snapshot_processor_helpers.redis_storage
-    import common.redis_protocol.kalshi_store.orderbook_helpers.trade_price_updater
     import common.redis_protocol.kalshi_store.reader_helpers.expiry_operations
     import common.redis_protocol.kalshi_store.reader_helpers.lazy_property_factory
     import common.redis_protocol.kalshi_store.reader_helpers.market_operations

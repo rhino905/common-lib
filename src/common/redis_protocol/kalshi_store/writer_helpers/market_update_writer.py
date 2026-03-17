@@ -6,7 +6,6 @@ This module handles writing enhanced market data and probability fields.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
@@ -67,75 +66,7 @@ class MarketDataMixin(RedisConnectionMixin):
             return True
 
 
-class TradePriceMixin:
-    _trade_store_lock: asyncio.Lock
-    _trade_store: Any
-
-    async def update_trade_prices_for_market(self, market_ticker: str, yes_bid: Optional[float], yes_ask: Optional[float]) -> None:
-        await self._update_trade_prices(market_ticker, yes_bid, yes_ask)
-
-    async def _update_trade_prices(self, market_ticker: str, yes_bid: Optional[float], yes_ask: Optional[float]) -> None:
-        if yes_bid is None or yes_ask is None:
-            return
-        try:
-            from ...trade_store import TradeStoreError
-
-            trade_store = await self._get_trade_store()
-            await ensure_awaitable(trade_store.update_trade_prices(market_ticker, yes_bid, yes_ask))
-        except REDIS_ERRORS as exc:  # Expected exception in operation  # policy_guard: allow-silent-handler
-            self._trade_store = None
-            if isinstance(exc, (ConnectionError, OSError)):
-                logger.warning("Redis connection lost updating trade prices for %s (likely shutdown)", market_ticker)
-            else:
-                logger.error(
-                    "Redis error updating trade prices for market %s: %s",
-                    market_ticker,
-                    exc,
-                    exc_info=True,
-                )
-        except TradeStoreError as exc:  # Expected exception in operation  # policy_guard: allow-silent-handler
-            self._trade_store = None
-            if isinstance(exc.__cause__, (ConnectionError, OSError)):
-                logger.warning("Redis connection lost updating trade prices for %s (likely shutdown)", market_ticker)
-            else:
-                logger.error(
-                    "TradeStore error updating prices for market %s: %s",
-                    market_ticker,
-                    exc,
-                    exc_info=True,
-                )
-        except (ValueError, TypeError) as exc:  # Expected data validation or parsing failure  # policy_guard: allow-silent-handler
-            self._trade_store = None
-            logger.error(
-                "Invalid trade price payload for market %s: %s",
-                market_ticker,
-                exc,
-                exc_info=True,
-            )
-
-    async def _get_trade_store(self):
-        if self._trade_store is not None:
-            return self._trade_store
-
-        async with self._trade_store_lock:
-            if self._trade_store is not None:
-                return self._trade_store
-
-            from ...trade_store import TradeStore, TradeStoreError
-
-            trade_store = TradeStore()
-            initialize_method = getattr(trade_store, "initialize", None)
-            if callable(initialize_method):
-                initialized = initialize_method()
-                if asyncio.iscoroutine(initialized):
-                    initialized = await initialized
-                if initialized is False:
-                    raise TradeStoreError("Failed to initialize TradeStore for price updates")
-            self._trade_store = trade_store
-            return trade_store
-
-
-class MarketUpdateWriter(MarketDataMixin, TradePriceMixin):
+class MarketUpdateWriter(MarketDataMixin):
     """Handles market update write operations."""
 
     def __init__(
@@ -149,5 +80,3 @@ class MarketUpdateWriter(MarketDataMixin, TradePriceMixin):
         self.logger = logger_instance
         self._format_probability = format_probability_func
         self._connection_manager = connection_manager
-        self._trade_store: Optional[Any] = None
-        self._trade_store_lock = asyncio.Lock()

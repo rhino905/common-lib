@@ -1,7 +1,5 @@
 """Tests for TradeStore connection acquisition helper."""
 
-import asyncio
-
 import pytest
 
 from common.redis_protocol.trade_store.errors import TradeStoreError
@@ -28,7 +26,20 @@ class DummyRedis:
 
 
 @pytest.mark.asyncio
-async def test_acquisition_success_after_reconnect():
+async def test_acquisition_returns_existing_client():
+    logger = DummyLogger()
+    connection = DummyConnection()
+    connection.initialized = True
+    helper = ConnectionAcquisitionHelper(logger, connection)
+
+    redis_instance = DummyRedis()
+
+    result = await helper.get_redis(lambda: redis_instance, None)
+    assert result is redis_instance
+
+
+@pytest.mark.asyncio
+async def test_acquisition_establishes_when_missing():
     logger = DummyLogger()
     connection = DummyConnection()
     helper = ConnectionAcquisitionHelper(logger, connection)
@@ -42,28 +53,19 @@ async def test_acquisition_success_after_reconnect():
         connection.initialized = True
         return True
 
-    async def ping(client):
-        return True, False
-
-    redis = await helper.get_redis(redis_getter, ensure_conn, ping)
+    redis = await helper.get_redis(redis_getter, ensure_conn)
     assert redis is redis_instance
     assert connection.initialized
 
 
 @pytest.mark.asyncio
-async def test_acquisition_fails_when_ping_cannot_recover():
+async def test_acquisition_fails_when_ensure_returns_false():
     logger = DummyLogger()
     connection = DummyConnection()
     helper = ConnectionAcquisitionHelper(logger, connection)
 
-    def redis_getter():
-        return None
-
     async def ensure_conn():
         return False
 
-    async def ping(_client):
-        return False, True
-
     with pytest.raises(TradeStoreError):
-        await helper.get_redis(redis_getter, ensure_conn, ping)
+        await helper.get_redis(lambda: None, ensure_conn)

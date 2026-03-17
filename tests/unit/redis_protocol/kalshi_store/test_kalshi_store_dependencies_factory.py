@@ -31,12 +31,6 @@ def mock_weather_resolver():
     return resolver
 
 
-@pytest.fixture
-def mock_update_callback():
-    """Mock update trade prices callback."""
-    return Mock()
-
-
 class TestKalshiStoreDependencies:
     """Tests for KalshiStoreDependencies dataclass."""
 
@@ -104,8 +98,7 @@ class TestCreateDependencies:
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
     def test_create_returns_dependencies_container(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback
-    ):
+        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
         """Test that create returns a properly initialized KalshiStoreDependencies."""
         # Setup mock core components
         mock_connection = Mock()
@@ -159,7 +152,7 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         # Verify
@@ -184,8 +177,7 @@ class TestCreateDependencies:
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
     def test_create_calls_helper_functions_in_order(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback
-    ):
+        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
         """Test that create calls helper functions in the correct order."""
         # Setup mocks
         mock_core = {
@@ -220,18 +212,17 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         # Verify call order and arguments
         mock_helpers.create_core_components.assert_called_once_with(
-            mock_logger, mock_redis, "rest", mock_weather_resolver, mock_update_callback
-        )
+            mock_logger, mock_redis, "rest", mock_weather_resolver        )
         mock_helpers.create_delegators.assert_called_once_with(mock_core, mock_weather_resolver)
         mock_helpers.create_attribute_resolver.assert_called_once_with(mock_delegators)
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_with_none_redis(self, mock_helpers, mock_logger, mock_weather_resolver, mock_update_callback):
+    def test_create_with_none_redis(self, mock_helpers, mock_logger, mock_weather_resolver):
         """Test create with None redis client."""
         mock_core = {
             "connection": Mock(),
@@ -264,14 +255,14 @@ class TestCreateDependencies:
             redis=None,
             service_prefix=None,
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         assert isinstance(result, KalshiStoreDependencies)
-        mock_helpers.create_core_components.assert_called_once_with(mock_logger, None, None, mock_weather_resolver, mock_update_callback)
+        mock_helpers.create_core_components.assert_called_once_with(mock_logger, None, None, mock_weather_resolver)
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_with_none_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback):
+    def test_create_with_none_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test create with None service_prefix."""
         mock_core = {
             "connection": Mock(),
@@ -304,7 +295,7 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix=None,
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -314,8 +305,7 @@ class TestCreateDependencies:
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
     def test_create_passes_weather_resolver_correctly(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback
-    ):
+        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
         """Test that weather_resolver is passed to both core and delegators."""
         mock_core = {
             "connection": Mock(),
@@ -348,7 +338,7 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         # Verify weather_resolver passed to core components
@@ -360,7 +350,7 @@ class TestCreateDependencies:
         assert call_args[0][1] is mock_weather_resolver
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_static_method(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback):
+    def test_create_static_method(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test that create is a static method and can be called without instance."""
         mock_core = {
             "connection": Mock(),
@@ -394,13 +384,13 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         assert isinstance(result, KalshiStoreDependencies)
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_with_ws_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback):
+    def test_create_with_ws_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test create with 'ws' service prefix."""
         mock_core = {
             "connection": Mock(),
@@ -433,7 +423,7 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -441,7 +431,7 @@ class TestCreateDependencies:
         assert call_args[0][2] == "ws"
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_with_rest_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver, mock_update_callback):
+    def test_create_with_rest_service_prefix(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test create with 'rest' service prefix."""
         mock_core = {
             "connection": Mock(),
@@ -474,7 +464,7 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-            update_trade_prices_callback=mock_update_callback,
+
         )
 
         assert isinstance(result, KalshiStoreDependencies)

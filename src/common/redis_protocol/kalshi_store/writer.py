@@ -80,16 +80,6 @@ class MarketUpdaterMixin:
     async def write_enhanced_market_data(self, ticker: str, key: str, updates: Dict[str, Any]):
         return await self._market_updater.write_enhanced_market_data(ticker, key, updates)
 
-    async def _update_trade_prices_for_market(self, ticker: str, bid: Optional[float], ask: Optional[float]):
-        if bid is None or ask is None:
-            return None
-        await self._market_updater.update_trade_prices_for_market(ticker, bid, ask)
-
-    async def update_trade_prices_for_market(self, ticker: str, bid: Optional[float], ask: Optional[float]) -> None:
-        if bid is None or ask is None:
-            return
-        await self._market_updater.update_trade_prices_for_market(ticker, bid, ask)
-
 
 class KalshiMarketWriter(
     ValidationMixin,

@@ -21,19 +21,13 @@ async def test_connection_acquisition_happy_and_error_paths():
     connection_manager = _FakeConnection()
     helper = ConnectionAcquisitionHelper(helper_logger, connection_manager)
     redis_client = object()
-    state = {"redis": redis_client, "ensure_calls": 0, "ping_result": (True, False)}
-
-    def getter():
-        return state.get("redis")
+    state = {"redis": redis_client, "ensure_calls": 0}
 
     async def ensure():
         state["ensure_calls"] += 1
         if "ensure_ok" not in state:
             return True
         return state["ensure_ok"]
-
-    async def ping(client):
-        return state["ping_result"]
 
     # Happy path with reconnect after missing redis
     state["redis"] = None
@@ -43,7 +37,7 @@ async def test_connection_acquisition_happy_and_error_paths():
     def getter_with_update():
         return state["redis"] or state.get("redis_after")
 
-    client = await helper.get_redis(getter_with_update, ensure, ping)
+    client = await helper.get_redis(getter_with_update, ensure)
     assert client is redis_client
 
     # Establishment failure
@@ -51,15 +45,7 @@ async def test_connection_acquisition_happy_and_error_paths():
     state["redis_after"] = None
     state["ensure_ok"] = False
     with pytest.raises(TradeStoreError):
-        await helper.get_redis(getter_with_update, ensure, ping)
-
-    # Ping fatal error
-    state["redis"] = redis_client
-    state["redis_after"] = redis_client
-    state["ensure_ok"] = True
-    state["ping_result"] = (False, True)
-    with pytest.raises(TradeStoreError):
-        await helper.get_redis(getter_with_update, ensure, ping)
+        await helper.get_redis(getter_with_update, ensure)
 
 
 @pytest.mark.asyncio

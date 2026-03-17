@@ -53,3 +53,11 @@ These modules may have 0% coverage in common's test suite because they are teste
   - **Databases**: Use test fixtures or in-memory databases — never connect to or modify production databases.
   - **External services**: Mock all external API calls and network requests.
 - The root cause of production log loss was tests calling `_clear_logs()` against the real `logs/` directory. Monkeypatch paths to `tmp_path` in any test that touches the filesystem.
+
+## Cross-Repo Dependency Pattern
+- `common` is the foundational shared package — it has no cross-repo Python dependencies.
+- Other repos depend on `common` via `sys.path` insertion pointing to `~/projects/common/src`.
+- **Runtime**: Consumer repos use `src/_ensure_deps.py` to add `common/src` to `sys.path` if not already importable.
+- **Tests**: Consumer repos add `common/src` to `sys.path` unconditionally in `tests/conftest.py`.
+- Do NOT add cross-repo dependencies to `common` — it must remain a leaf node in the dependency graph.
+- Always use `Path.home() / "projects"` — never hardcode absolute paths.

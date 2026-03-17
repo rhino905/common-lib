@@ -14,7 +14,6 @@ from ....market_filters.kalshi import extract_best_ask, extract_best_bid
 from ....utils.numeric import coerce_float_optional
 from ...error_types import REDIS_ERRORS
 from ...typing import ensure_awaitable
-from ..utils_coercion import convert_numeric_field
 from .best_price_updater import BestPriceUpdater
 from .event_publisher import publish_market_event
 from .side_data_updater import SideDataUpdater
@@ -56,7 +55,6 @@ class DeltaProcessor(SnapshotProcessor):
 
         await _update_top_of_book(self, redis, market_key, side_field, side_data)
         await ensure_awaitable(redis.hset(market_key, "timestamp", timestamp))
-        await _update_trade_price_cache(self, redis, market_key, market_ticker)
         try:
             await publish_market_event(redis, market_key, market_ticker, timestamp)
         except (RuntimeError, ConnectionError, OSError):
@@ -104,7 +102,6 @@ class DeltaProcessor(SnapshotProcessor):
         if cache.check_price_changed(market_key):
             await _publish_if_event(redis, cache, market_key, market_ticker, timestamp)
 
-        await _update_trade_price_cache_from_cache(self, cache, market_key, market_ticker)
         return True
 
 
@@ -241,29 +238,3 @@ async def _update_top_of_book(
     await BestPriceUpdater._recompute_direction(redis, market_key)
 
 
-async def _update_trade_price_cache(processor: DeltaProcessor, redis: Redis, market_key: str, market_ticker: str) -> None:
-    """Update cached trade prices when both bid/ask values are available."""
-    pipe = redis.pipeline(transaction=False)
-    pipe.hget(market_key, "yes_bid")
-    pipe.hget(market_key, "yes_ask")
-    yes_bid_raw, yes_ask_raw = await ensure_awaitable(pipe.execute())
-    decoded_yes_bid = yes_bid_raw.decode("utf-8", "ignore") if isinstance(yes_bid_raw, bytes) else yes_bid_raw
-    decoded_yes_ask = yes_ask_raw.decode("utf-8", "ignore") if isinstance(yes_ask_raw, bytes) else yes_ask_raw
-    parsed_yes_bid = convert_numeric_field(decoded_yes_bid)
-    parsed_yes_ask = convert_numeric_field(decoded_yes_ask)
-    if parsed_yes_bid is not None and parsed_yes_ask is not None:
-        callback = processor.get_update_callback()
-        await callback(market_ticker, parsed_yes_bid, parsed_yes_ask)
-
-
-async def _update_trade_price_cache_from_cache(
-    processor: DeltaProcessor, cache: "OrderbookCache", market_key: str, market_ticker: str
-) -> None:
-    """Update cached trade prices from the in-memory cache."""
-    yes_bid_str = cache.get_field(market_key, "yes_bid")
-    yes_ask_str = cache.get_field(market_key, "yes_ask")
-    parsed_yes_bid = convert_numeric_field(yes_bid_str)
-    parsed_yes_ask = convert_numeric_field(yes_ask_str)
-    if parsed_yes_bid is not None and parsed_yes_ask is not None:
-        callback = processor.get_update_callback()
-        await callback(market_ticker, parsed_yes_bid, parsed_yes_ask)

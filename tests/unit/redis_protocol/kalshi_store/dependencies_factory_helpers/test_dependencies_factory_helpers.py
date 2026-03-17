@@ -132,7 +132,6 @@ def _build_core(monkeypatch):
         redis_client,
         service_prefix="prefix",
         weather_resolver=metadata_resolver,
-        update_trade_prices_callback=lambda *_: None,
     )
 
     return components

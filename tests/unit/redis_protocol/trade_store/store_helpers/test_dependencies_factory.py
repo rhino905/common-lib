@@ -34,4 +34,3 @@ class TestCreateDependencies:
         assert deps.metadata_store is not None
         assert deps.queries is not None
         assert deps.pnl is not None
-        assert deps.price_updater is not None

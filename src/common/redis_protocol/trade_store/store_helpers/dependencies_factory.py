@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from ..keys import TradeKeyBuilder
     from ..metadata import OrderMetadataStore
     from ..pnl import PnLStore
-    from ..pricing import TradePriceUpdater
     from ..records import TradeRecordRepository
     from . import DependencyResolver, OperationExecutor, TradeStoreConnectionManager
     from .pool_acquirer import PoolAcquirer
@@ -34,7 +33,6 @@ class TradeStoreDependencies:
     metadata_store: "OrderMetadataStore"
     queries: "TradeQueryService"
     pnl: "PnLStore"
-    price_updater: "TradePriceUpdater"
 
 
 def create_dependencies(
@@ -49,7 +47,6 @@ def create_dependencies(
     from ..keys import TradeKeyBuilder
     from ..metadata import OrderMetadataStore
     from ..pnl import PnLStore
-    from ..pricing import TradePriceUpdater
     from ..records import TradeRecordRepository
     from . import DependencyResolver, OperationExecutor, TradeStoreConnectionManager
     from .pool_acquirer import PoolAcquirer
@@ -76,13 +73,6 @@ def create_dependencies(
         timezone_aware_date_loader=deps.get_timezone_date_loader(),
     )
     pnl = PnLStore(get_redis, key_builder=keys, logger=logger)
-    price_updater = TradePriceUpdater(
-        repository,
-        timezone=timezone,
-        timezone_aware_date_loader=deps.get_timezone_date_loader(),
-        current_time_provider=deps.get_timestamp_provider(),
-        logger=logger,
-    )
 
     return TradeStoreDependencies(
         connection_mgr=connection_mgr,
@@ -95,5 +85,4 @@ def create_dependencies(
         metadata_store=metadata_store,
         queries=queries,
         pnl=pnl,
-        price_updater=price_updater,
     )

@@ -17,7 +17,6 @@ from .keys import TradeKeyBuilder
 from .metadata import OrderMetadataStore
 from .order_metadata_codec import OrderMetadataCodec
 from .pnl import PnLStore
-from .pricing import TradePriceUpdater
 from .records import TradeRecordRepository
 from .store_helpers import DependencyResolver, OperationExecutor, TradeStoreConnectionManager
 from .store_helpers.pool_acquirer import PoolAcquirer
@@ -40,7 +39,6 @@ class TradeStoreDependencies:
     metadata_store: OrderMetadataStore
     queries: TradeQueryService
     pnl: PnLStore
-    price_updater: TradePriceUpdater
 
 
 def create_dependencies(logger: logging.Logger, redis: Optional[RedisClient], get_redis_func: Callable) -> TradeStoreDependencies:
@@ -65,13 +63,6 @@ def create_dependencies(logger: logging.Logger, redis: Optional[RedisClient], ge
         timezone_aware_date_loader=deps.get_timezone_date_loader(),
     )
     pnl = PnLStore(get_redis_func, key_builder=keys, logger=logger)
-    price_updater = TradePriceUpdater(
-        repository,
-        timezone=timezone,
-        timezone_aware_date_loader=deps.get_timezone_date_loader(),
-        current_time_provider=deps.get_timestamp_provider(),
-        logger=logger,
-    )
     return TradeStoreDependencies(
         base_connection=base_connection,
         connection_mgr=connection_mgr,
@@ -86,5 +77,4 @@ def create_dependencies(logger: logging.Logger, redis: Optional[RedisClient], ge
         metadata_store=metadata_store,
         queries=queries,
         pnl=pnl,
-        price_updater=price_updater,
     )

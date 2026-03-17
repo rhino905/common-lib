@@ -11,11 +11,24 @@ from common.data_models.trading import BatchOrderResult, OrderRequest, Portfolio
 
 from .client_bindings import bind_client_methods
 from .client_helpers import (
+    ApiKeyOperations,
+    CollectionOperations,
+    CommunicationsOperations,
     ComponentInitializer,
+    DiscoveryOperations,
+    EventOperations,
+    ExchangeInfoOperations,
+    FcmOperations,
     FillsOperations,
+    HistoricalOperations,
     KeyLoader,
+    MarketDataOperations,
     MarketStatusOperations,
+    OrderGroupOperations,
+    OrderListOperations,
     SeriesOperations,
+    SettlementsOperations,
+    SubaccountOperations,
     extract_and_validate_credentials,
 )
 from .client_helpers.errors import KalshiClientError
@@ -88,6 +101,19 @@ class KalshiClient:
     _series_ops: SeriesOperations
     _fills_ops: FillsOperations
     _market_status_ops: MarketStatusOperations
+    _settlements_ops: SettlementsOperations
+    _market_data_ops: MarketDataOperations
+    _order_group_ops: OrderGroupOperations
+    _event_ops: EventOperations
+    _exchange_info_ops: ExchangeInfoOperations
+    _historical_ops: HistoricalOperations
+    _subaccount_ops: SubaccountOperations
+    _communications_ops: CommunicationsOperations
+    _discovery_ops: DiscoveryOperations
+    _order_list_ops: OrderListOperations
+    _api_key_ops: ApiKeyOperations
+    _collection_ops: CollectionOperations
+    _fcm_ops: FcmOperations
     _trade_store: Optional["TradeStore"]
     _initialized: bool
 
@@ -118,6 +144,19 @@ class KalshiClient:
                 "_series_ops": SeriesOperations(self),
                 "_fills_ops": FillsOperations(self),
                 "_market_status_ops": MarketStatusOperations(self),
+                "_settlements_ops": SettlementsOperations(self),
+                "_market_data_ops": MarketDataOperations(self),
+                "_order_group_ops": OrderGroupOperations(self),
+                "_event_ops": EventOperations(self),
+                "_exchange_info_ops": ExchangeInfoOperations(self),
+                "_historical_ops": HistoricalOperations(self),
+                "_subaccount_ops": SubaccountOperations(self),
+                "_communications_ops": CommunicationsOperations(self),
+                "_discovery_ops": DiscoveryOperations(self),
+                "_order_list_ops": OrderListOperations(self),
+                "_api_key_ops": ApiKeyOperations(self),
+                "_collection_ops": CollectionOperations(self),
+                "_fcm_ops": FcmOperations(self),
             }
         )
         self._trade_store: Optional["TradeStore"] = None

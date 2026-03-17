@@ -51,7 +51,6 @@ class TradeStore:
         self._metadata_store = deps.metadata_store
         self._queries = deps.queries
         self._pnl = deps.pnl
-        self._price_updater = deps.price_updater
 
     async def _get_redis(self) -> RedisClient:
         """Get Redis client with automatic reconnection."""
@@ -177,12 +176,5 @@ class TradeStore:
             "get_unrealized_pnl_history",
             lambda: self._pnl.get_unrealized_history(start_date, end_date),
         )
-
-    async def update_trade_prices(self, market_ticker: str, yes_bid: float, yes_ask: float) -> int:
-        return await self._executor.run_with_redis_guard(
-            "update_trade_prices",
-            lambda: self._price_updater.update_market_prices(market_ticker, yes_bid=yes_bid, yes_ask=yes_ask),
-        )
-
 
 __all__ = ["TradeStore", "OrderMetadataError", "TradeStoreError", "TradeStoreShutdownError"]
