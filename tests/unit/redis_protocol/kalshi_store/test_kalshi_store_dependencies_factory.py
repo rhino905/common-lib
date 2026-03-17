@@ -97,8 +97,7 @@ class TestCreateDependencies:
     """Tests for create_dependencies function."""
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_returns_dependencies_container(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
+    def test_create_returns_dependencies_container(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test that create returns a properly initialized KalshiStoreDependencies."""
         # Setup mock core components
         mock_connection = Mock()
@@ -152,7 +151,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-
         )
 
         # Verify
@@ -176,8 +174,7 @@ class TestCreateDependencies:
         assert result.attr_resolver is mock_attr_resolver
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_calls_helper_functions_in_order(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
+    def test_create_calls_helper_functions_in_order(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test that create calls helper functions in the correct order."""
         # Setup mocks
         mock_core = {
@@ -212,12 +209,10 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-
         )
 
         # Verify call order and arguments
-        mock_helpers.create_core_components.assert_called_once_with(
-            mock_logger, mock_redis, "rest", mock_weather_resolver        )
+        mock_helpers.create_core_components.assert_called_once_with(mock_logger, mock_redis, "rest", mock_weather_resolver)
         mock_helpers.create_delegators.assert_called_once_with(mock_core, mock_weather_resolver)
         mock_helpers.create_attribute_resolver.assert_called_once_with(mock_delegators)
 
@@ -255,7 +250,6 @@ class TestCreateDependencies:
             redis=None,
             service_prefix=None,
             weather_resolver=mock_weather_resolver,
-
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -295,7 +289,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix=None,
             weather_resolver=mock_weather_resolver,
-
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -304,8 +297,7 @@ class TestCreateDependencies:
         assert call_args[0][2] is None
 
     @patch("common.redis_protocol.kalshi_store.dependencies_factory.factory_helpers")
-    def test_create_passes_weather_resolver_correctly(
-        self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver    ):
+    def test_create_passes_weather_resolver_correctly(self, mock_helpers, mock_logger, mock_redis, mock_weather_resolver):
         """Test that weather_resolver is passed to both core and delegators."""
         mock_core = {
             "connection": Mock(),
@@ -338,7 +330,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-
         )
 
         # Verify weather_resolver passed to core components
@@ -384,7 +375,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -423,7 +413,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="ws",
             weather_resolver=mock_weather_resolver,
-
         )
 
         assert isinstance(result, KalshiStoreDependencies)
@@ -464,7 +453,6 @@ class TestCreateDependencies:
             redis=mock_redis,
             service_prefix="rest",
             weather_resolver=mock_weather_resolver,
-
         )
 
         assert isinstance(result, KalshiStoreDependencies)

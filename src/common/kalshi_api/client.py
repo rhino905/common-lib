@@ -59,6 +59,50 @@ class KalshiConfig:
     network_backoff_max_seconds: float = DEFAULT_KALSHI_BACKOFF_MAX_SECONDS
 
 
+@dataclass
+class KalshiClientOperations:
+    """Bundle of operations classes for KalshiClient to satisfy dependency limits."""
+
+    series_ops: SeriesOperations
+    fills_ops: FillsOperations
+    market_status_ops: MarketStatusOperations
+    settlements_ops: SettlementsOperations
+    market_data_ops: MarketDataOperations
+    order_group_ops: OrderGroupOperations
+    event_ops: EventOperations
+    exchange_info_ops: ExchangeInfoOperations
+    historical_ops: HistoricalOperations
+    subaccount_ops: SubaccountOperations
+    communications_ops: CommunicationsOperations
+    discovery_ops: DiscoveryOperations
+    order_list_ops: OrderListOperations
+    api_key_ops: ApiKeyOperations
+    collection_ops: CollectionOperations
+    fcm_ops: FcmOperations
+
+
+def _create_client_operations(client: Any) -> KalshiClientOperations:
+    """Create all operations instances for the client."""
+    return KalshiClientOperations(
+        series_ops=SeriesOperations(client),
+        fills_ops=FillsOperations(client),
+        market_status_ops=MarketStatusOperations(client),
+        settlements_ops=SettlementsOperations(client),
+        market_data_ops=MarketDataOperations(client),
+        order_group_ops=OrderGroupOperations(client),
+        event_ops=EventOperations(client),
+        exchange_info_ops=ExchangeInfoOperations(client),
+        historical_ops=HistoricalOperations(client),
+        subaccount_ops=SubaccountOperations(client),
+        communications_ops=CommunicationsOperations(client),
+        discovery_ops=DiscoveryOperations(client),
+        order_list_ops=OrderListOperations(client),
+        api_key_ops=ApiKeyOperations(client),
+        collection_ops=CollectionOperations(client),
+        fcm_ops=FcmOperations(client),
+    )
+
+
 def _session(self):
     if "_session_manager" not in self.__dict__:
         raise RuntimeError("KalshiClient is not initialized")
@@ -133,6 +177,7 @@ class KalshiClient:
 
         initializer = ComponentInitializer(self._config)
         components = initializer.initialize(credentials.key_id, private_key)
+        ops = _create_client_operations(self)
 
         self.__dict__.update(
             {
@@ -141,22 +186,22 @@ class KalshiClient:
                 "_request_builder": components["request_builder"],
                 "_portfolio_ops": components["portfolio_ops"],
                 "_order_ops": components["order_ops"],
-                "_series_ops": SeriesOperations(self),
-                "_fills_ops": FillsOperations(self),
-                "_market_status_ops": MarketStatusOperations(self),
-                "_settlements_ops": SettlementsOperations(self),
-                "_market_data_ops": MarketDataOperations(self),
-                "_order_group_ops": OrderGroupOperations(self),
-                "_event_ops": EventOperations(self),
-                "_exchange_info_ops": ExchangeInfoOperations(self),
-                "_historical_ops": HistoricalOperations(self),
-                "_subaccount_ops": SubaccountOperations(self),
-                "_communications_ops": CommunicationsOperations(self),
-                "_discovery_ops": DiscoveryOperations(self),
-                "_order_list_ops": OrderListOperations(self),
-                "_api_key_ops": ApiKeyOperations(self),
-                "_collection_ops": CollectionOperations(self),
-                "_fcm_ops": FcmOperations(self),
+                "_series_ops": ops.series_ops,
+                "_fills_ops": ops.fills_ops,
+                "_market_status_ops": ops.market_status_ops,
+                "_settlements_ops": ops.settlements_ops,
+                "_market_data_ops": ops.market_data_ops,
+                "_order_group_ops": ops.order_group_ops,
+                "_event_ops": ops.event_ops,
+                "_exchange_info_ops": ops.exchange_info_ops,
+                "_historical_ops": ops.historical_ops,
+                "_subaccount_ops": ops.subaccount_ops,
+                "_communications_ops": ops.communications_ops,
+                "_discovery_ops": ops.discovery_ops,
+                "_order_list_ops": ops.order_list_ops,
+                "_api_key_ops": ops.api_key_ops,
+                "_collection_ops": ops.collection_ops,
+                "_fcm_ops": ops.fcm_ops,
             }
         )
         self._trade_store: Optional["TradeStore"] = None

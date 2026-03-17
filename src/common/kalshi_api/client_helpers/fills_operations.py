@@ -90,8 +90,13 @@ class OrderListOperations:
     ) -> Dict[str, Any]:
         """List all orders with optional filters."""
         params = _build_order_list_params(
-            ticker=ticker, event_ticker=event_ticker, status=status,
-            cursor=cursor, limit=limit, min_ts=min_ts, max_ts=max_ts,
+            ticker=ticker,
+            event_ticker=event_ticker,
+            status=status,
+            cursor=cursor,
+            limit=limit,
+            min_ts=min_ts,
+            max_ts=max_ts,
         )
         return await self.client.api_request(
             method="GET",

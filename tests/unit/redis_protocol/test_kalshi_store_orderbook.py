@@ -22,6 +22,7 @@ async def test_process_orderbook_snapshot_persists_levels(monkeypatch) -> None:
     store = KalshiStore(redis=None, weather_resolver=MagicMock())
 
     redis = AsyncMock()
+    redis.hget = AsyncMock(return_value=None)
     msg_data = {
         "yes": [[60, 3]],
         "no": [[40, 2]],

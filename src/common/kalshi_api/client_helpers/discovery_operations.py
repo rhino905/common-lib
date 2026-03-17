@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+_MAX_BATCH_SIZE = 100
+
 
 class DiscoveryOperations:
     """Handle discovery and miscellaneous API operations."""
@@ -93,8 +95,8 @@ class DiscoveryOperations:
         """Get live data for multiple milestones (up to 100)."""
         if not milestone_ids:
             raise ValueError("At least one milestone ID must be provided")
-        if len(milestone_ids) > 100:
-            raise ValueError(f"Batch size {len(milestone_ids)} exceeds maximum of 100")
+        if len(milestone_ids) > _MAX_BATCH_SIZE:
+            raise ValueError(f"Batch size {len(milestone_ids)} exceeds maximum of {_MAX_BATCH_SIZE}")
         return await self.client.api_request(
             method="GET",
             path="/trade-api/v2/live_data/batch",
@@ -147,7 +149,10 @@ class DiscoveryOperations:
     ) -> Dict[str, Any]:
         """List multivariate event collections."""
         params = _build_discovery_params(
-            status=status, series_ticker=series_ticker, cursor=cursor, limit=limit,
+            status=status,
+            series_ticker=series_ticker,
+            cursor=cursor,
+            limit=limit,
         )
         return await self.client.api_request(
             method="GET",

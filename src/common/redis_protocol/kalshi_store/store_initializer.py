@@ -119,7 +119,15 @@ def _apply_delegators(store: "KalshiStore", delegators: "DelegatorSet") -> None:
 
 def _build_orderbook_processor(connection: RedisConnectionManager, store: "KalshiStore") -> KalshiOrderbookProcessor:
     """Construct the KalshiOrderbookProcessor used by the store."""
-    return KalshiOrderbookProcessor(
+    processor = KalshiOrderbookProcessor(
         redis_connection_manager=connection,
         logger_instance=store.logger,
     )
+
+    async def _trade_price_bridge(ticker: str, bid, ask) -> None:
+        callback = getattr(store, "_update_trade_prices_for_market", None)
+        if callback is not None:
+            await callback(ticker, bid, ask)
+
+    processor.set_trade_price_callback(_trade_price_bridge)
+    return processor

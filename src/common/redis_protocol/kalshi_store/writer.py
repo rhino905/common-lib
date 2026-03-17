@@ -74,17 +74,9 @@ class MetadataWriterMixin:
         )
 
 
-class MarketUpdaterMixin:
-    _market_updater: "MarketUpdateWriter"
-
-    async def write_enhanced_market_data(self, ticker: str, key: str, updates: Dict[str, Any]):
-        return await self._market_updater.write_enhanced_market_data(ticker, key, updates)
-
-
 class KalshiMarketWriter(
     ValidationMixin,
     MetadataWriterMixin,
-    MarketUpdaterMixin,
 ):
     """Coordinates write operations for Kalshi market data in Redis."""
 
@@ -111,6 +103,18 @@ class KalshiMarketWriter(
         self._batch_reader = deps.batch_reader
         self._subscription = deps.subscription
         self._user_data = deps.user_data
+
+    async def write_enhanced_market_data(self, ticker: str, key: str, updates: Dict[str, Any]):
+        return await self._market_updater.write_enhanced_market_data(ticker, key, updates)
+
+    async def update_trade_prices_for_market(self, ticker: str, bid: Optional[float], ask: Optional[float]) -> None:
+        """Update trade prices for a market via the TradeStore."""
+        if bid is None or ask is None:
+            return
+        from common.redis_protocol.trade_store import TradeStore
+
+        store = TradeStore()
+        await store.update_trade_prices(ticker, yes_bid=bid, yes_ask=ask)
 
     def _extract_weather_station_from_ticker(self, ticker: str) -> Optional[str]:
         if not ticker:

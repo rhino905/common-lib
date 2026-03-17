@@ -474,23 +474,23 @@ async def test_get_redis_raises_when_connection_missing_after_init(monkeypatch):
 
     store._connection_mgr.ensure_redis_connection = AsyncMock(side_effect=fake_ensure)
 
-    with pytest.raises(TradeStoreError, match="Failed to re-establish Redis connection"):
+    with pytest.raises(TradeStoreError, match="Failed to establish Redis connection"):
         await store._get_redis()
 
 
 @pytest.mark.asyncio
-async def test_get_redis_retries_and_raises_on_ping_failure(monkeypatch):
+async def test_get_redis_returns_existing_client_without_health_check(monkeypatch):
     class TimeoutRedis:
         async def ping(self):
             raise asyncio.TimeoutError()
 
-    store = TradeStore(redis=TimeoutRedis())
-    store.redis = store.redis
+    timeout_redis = TimeoutRedis()
+    store = TradeStore(redis=timeout_redis)
+    store.redis = timeout_redis
     store._base_connection.initialized = True  # type: ignore[attr-defined]
-    store._connection_mgr.ensure_redis_connection = AsyncMock(return_value=False)
 
-    with pytest.raises(TradeStoreError, match="Failed to re-establish"):
-        await store._get_redis()
+    result = await store._get_redis()
+    assert result is timeout_redis
 
 
 @pytest.mark.asyncio

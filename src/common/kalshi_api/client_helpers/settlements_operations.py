@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+_MAX_BATCH_SIZE = 100
+
 
 class SettlementsOperations:
     """Handle settlement-related API operations."""
@@ -98,8 +100,8 @@ class MarketDataOperations:
         """Get candlestick data for multiple markets (up to 100 tickers)."""
         if not tickers:
             raise ValueError("At least one ticker must be provided")
-        if len(tickers) > 100:
-            raise ValueError(f"Batch size {len(tickers)} exceeds maximum of 100")
+        if len(tickers) > _MAX_BATCH_SIZE:
+            raise ValueError(f"Batch size {len(tickers)} exceeds maximum of {_MAX_BATCH_SIZE}")
         return await self.client.api_request(
             method="GET",
             path="/trade-api/v2/markets/candlesticks",

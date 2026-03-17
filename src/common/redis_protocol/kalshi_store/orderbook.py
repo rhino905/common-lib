@@ -1,11 +1,13 @@
 import logging
 import time
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from redis.asyncio import Redis
 
 from ...redis_schema import KalshiMarketDescriptor, describe_kalshi_ticker
+from ...utils.numeric import coerce_float_optional
 from ..error_types import REDIS_ERRORS
+from ..typing import ensure_awaitable
 from .connection import RedisConnectionManager
 from .orderbook_helpers import DeltaProcessor, SnapshotProcessor
 from .orderbook_helpers.message_processing import normalizer
@@ -29,6 +31,11 @@ class KalshiOrderbookProcessor:
         self._snapshot_processor = SnapshotProcessor()
         self._delta_processor = DeltaProcessor()
         self._market_key_cache: Dict[str, str] = {}
+        self._trade_price_callback = None
+
+    def set_trade_price_callback(self, callback) -> None:
+        """Set callback invoked after orderbook updates with (ticker, bid, ask)."""
+        self._trade_price_callback = callback
 
     def set_cache(self, cache: "OrderbookCache") -> None:
         """Attach cache to both processors for in-memory orderbook tracking."""
@@ -64,25 +71,42 @@ class KalshiOrderbookProcessor:
     def _market_descriptor(self, market_ticker: str) -> KalshiMarketDescriptor:
         return describe_kalshi_ticker(market_ticker)
 
+    async def _notify_trade_prices(self, redis: Redis, market_key: str, market_ticker: str) -> None:
+        """Read best bid/ask from Redis and invoke the trade price callback."""
+        if self._trade_price_callback is None:
+            return
+        bid_raw = await ensure_awaitable(redis.hget(market_key, "yes_bid"))
+        ask_raw = await ensure_awaitable(redis.hget(market_key, "yes_ask"))
+        bid: Optional[float] = coerce_float_optional(bid_raw) if bid_raw is not None else None
+        ask: Optional[float] = coerce_float_optional(ask_raw) if ask_raw is not None else None
+        if bid is not None and ask is not None:
+            await self._trade_price_callback(market_ticker, bid, ask)
+
     async def process_snapshot(
         self, *, redis: Redis, market_key: str, market_ticker: str, msg_data: Dict[str, Any], timestamp: str
     ) -> bool:
-        return await self._snapshot_processor.process_orderbook_snapshot(
+        result = await self._snapshot_processor.process_orderbook_snapshot(
             redis=redis,
             market_key=market_key,
             market_ticker=market_ticker,
             msg_data=msg_data,
             timestamp=timestamp,
         )
+        if result:
+            await self._notify_trade_prices(redis, market_key, market_ticker)
+        return result
 
     async def process_delta(self, *, redis: Redis, market_key: str, market_ticker: str, msg_data: Dict[str, Any], timestamp: str) -> bool:
-        return await self._delta_processor.process_orderbook_delta(
+        result = await self._delta_processor.process_orderbook_delta(
             redis=redis,
             market_key=market_key,
             market_ticker=market_ticker,
             msg_data=msg_data,
             timestamp=timestamp,
         )
+        if result:
+            await self._notify_trade_prices(redis, market_key, market_ticker)
+        return result
 
     async def process_orderbook_pre_parsed(self, *, msg_type: str, msg_data: Dict[str, Any], market_ticker: str, timestamp: str) -> bool:
         """Process an orderbook message with already-extracted fields.

@@ -63,9 +63,7 @@ class OrderGroupOperations:
             operation_name="delete_order_group",
         )
 
-    async def update_order_group_limit(
-        self, group_id: str, *, contracts_limit: int
-    ) -> Dict[str, Any]:
+    async def update_order_group_limit(self, group_id: str, *, contracts_limit: int) -> Dict[str, Any]:
         """Update the contracts limit for an order group."""
         if not group_id:
             raise ValueError("Order group ID must be provided")

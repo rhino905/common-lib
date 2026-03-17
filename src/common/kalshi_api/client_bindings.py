@@ -336,8 +336,8 @@ def _ops_delegate(ops_attr: str, method_name: str, label: str):
     return _impl
 
 
-def bind_client_methods(client_cls, session_getter, session_setter) -> None:
-    """Bind session and related properties to client class."""
+def _bind_properties_and_core(client_cls, session_getter, session_setter) -> None:
+    """Bind session properties and core methods to client class."""
     client_cls.session = property(session_getter, session_setter)
     client_cls.session_lock = property(_get_session_lock, _set_session_lock)
     setattr(
@@ -381,21 +381,19 @@ def bind_client_methods(client_cls, session_getter, session_setter) -> None:
     setattr(client_cls, "_parse_order_response", _parse_order_response_impl)
     setattr(client_cls, "_parse_order_fill", _parse_order_fill_impl)
 
-    # Phase 1: Order management extensions
+
+def _bind_trading_operations(client_cls) -> None:
+    """Bind order management, settlements, market data, and order group operations."""
     client_cls.amend_order = _ops_delegate("_order_ops", "amend_order", "Order operations")
     client_cls.decrease_order = _ops_delegate("_order_ops", "decrease_order", "Order operations")
     client_cls.batch_cancel_orders = _ops_delegate("_order_ops", "batch_cancel_orders", "Order operations")
     client_cls.get_queue_position = _ops_delegate("_order_ops", "get_queue_position", "Order operations")
     client_cls.get_queue_positions = _ops_delegate("_order_ops", "get_queue_positions", "Order operations")
-
-    # Phase 2: Settlements & market data
     client_cls.get_settlements = _ops_delegate("_settlements_ops", "get_settlements", "Settlements operations")
     client_cls.get_market = _ops_delegate("_market_data_ops", "get_market", "Market data operations")
     client_cls.get_public_trades = _ops_delegate("_market_data_ops", "get_public_trades", "Market data operations")
     client_cls.get_candlesticks = _ops_delegate("_market_data_ops", "get_candlesticks", "Market data operations")
     client_cls.get_candlesticks_batch = _ops_delegate("_market_data_ops", "get_candlesticks_batch", "Market data operations")
-
-    # Phase 3: Order groups
     client_cls.create_order_group = _ops_delegate("_order_group_ops", "create_order_group", "Order group operations")
     client_cls.list_order_groups = _ops_delegate("_order_group_ops", "list_order_groups", "Order group operations")
     client_cls.get_order_group = _ops_delegate("_order_group_ops", "get_order_group", "Order group operations")
@@ -404,7 +402,9 @@ def bind_client_methods(client_cls, session_getter, session_setter) -> None:
     client_cls.trigger_order_group = _ops_delegate("_order_group_ops", "trigger_order_group", "Order group operations")
     client_cls.reset_order_group = _ops_delegate("_order_group_ops", "reset_order_group", "Order group operations")
 
-    # Phase 4: Events, exchange info & historical
+
+def _bind_info_operations(client_cls) -> None:
+    """Bind events, exchange info, historical, subaccount, and communications operations."""
     client_cls.list_events = _ops_delegate("_event_ops", "list_events", "Event operations")
     client_cls.get_event_metadata = _ops_delegate("_event_ops", "get_event_metadata", "Event operations")
     client_cls.get_exchange_schedule = _ops_delegate("_exchange_info_ops", "get_exchange_schedule", "Exchange info operations")
@@ -415,16 +415,12 @@ def bind_client_methods(client_cls, session_getter, session_setter) -> None:
     client_cls.get_historical_trades = _ops_delegate("_historical_ops", "get_historical_trades", "Historical operations")
     client_cls.get_historical_fills = _ops_delegate("_historical_ops", "get_historical_fills", "Historical operations")
     client_cls.get_historical_orders = _ops_delegate("_historical_ops", "get_historical_orders", "Historical operations")
-
-    # Phase 6: Subaccounts
     client_cls.create_subaccount = _ops_delegate("_subaccount_ops", "create_subaccount", "Subaccount operations")
     client_cls.get_subaccount_balances = _ops_delegate("_subaccount_ops", "get_subaccount_balances", "Subaccount operations")
     client_cls.transfer_between_subaccounts = _ops_delegate("_subaccount_ops", "transfer_between_subaccounts", "Subaccount operations")
     client_cls.get_transfer_history = _ops_delegate("_subaccount_ops", "get_transfer_history", "Subaccount operations")
     client_cls.get_netting_settings = _ops_delegate("_subaccount_ops", "get_netting_settings", "Subaccount operations")
     client_cls.update_netting_settings = _ops_delegate("_subaccount_ops", "update_netting_settings", "Subaccount operations")
-
-    # Phase 6: Communications (RFQ/Quotes)
     client_cls.get_communications_id = _ops_delegate("_communications_ops", "get_communications_id", "Communications operations")
     client_cls.create_rfq = _ops_delegate("_communications_ops", "create_rfq", "Communications operations")
     client_cls.list_rfqs = _ops_delegate("_communications_ops", "list_rfqs", "Communications operations")
@@ -435,7 +431,9 @@ def bind_client_methods(client_cls, session_getter, session_setter) -> None:
     client_cls.confirm_quote = _ops_delegate("_communications_ops", "confirm_quote", "Communications operations")
     client_cls.delete_quote = _ops_delegate("_communications_ops", "delete_quote", "Communications operations")
 
-    # Phase 6: Discovery & miscellaneous
+
+def _bind_discovery_and_remaining(client_cls) -> None:
+    """Bind discovery, listing, and remaining coverage operations."""
     client_cls.get_account_limits = _ops_delegate("_discovery_ops", "get_account_limits", "Discovery operations")
     client_cls.get_fee_changes = _ops_delegate("_discovery_ops", "get_fee_changes", "Discovery operations")
     client_cls.get_incentive_programs = _ops_delegate("_discovery_ops", "get_incentive_programs", "Discovery operations")
@@ -448,43 +446,35 @@ def bind_client_methods(client_cls, session_getter, session_setter) -> None:
     client_cls.search_tags_by_categories = _ops_delegate("_discovery_ops", "search_tags_by_categories", "Discovery operations")
     client_cls.get_multivariate_collections = _ops_delegate("_discovery_ops", "get_multivariate_collections", "Discovery operations")
     client_cls.get_multivariate_collection = _ops_delegate("_discovery_ops", "get_multivariate_collection", "Discovery operations")
-
-    # Remaining coverage: Order listing
     client_cls.list_orders = _ops_delegate("_order_list_ops", "list_orders", "Order list operations")
-
-    # Remaining coverage: Series detail
     client_cls.get_series_detail = _ops_delegate("_series_ops", "get_series_detail", "Series operations")
-
-    # Remaining coverage: Events
     client_cls.get_multivariate_events = _ops_delegate("_event_ops", "get_multivariate_events", "Event operations")
-
-    # Remaining coverage: Exchange info
     client_cls.get_user_data_timestamp = _ops_delegate("_exchange_info_ops", "get_user_data_timestamp", "Exchange info operations")
-
-    # Remaining coverage: Settlements & market data
     client_cls.get_total_resting_order_value = _ops_delegate("_settlements_ops", "get_total_resting_order_value", "Settlements operations")
     client_cls.get_event_candlesticks = _ops_delegate("_market_data_ops", "get_event_candlesticks", "Market data operations")
-    client_cls.get_forecast_percentile_history = _ops_delegate("_market_data_ops", "get_forecast_percentile_history", "Market data operations")
-
-    # Remaining coverage: Historical
-    client_cls.get_historical_market_candlesticks = _ops_delegate("_historical_ops", "get_historical_market_candlesticks", "Historical operations")
-
-    # Remaining coverage: Communications
+    client_cls.get_forecast_percentile_history = _ops_delegate(
+        "_market_data_ops", "get_forecast_percentile_history", "Market data operations"
+    )
+    client_cls.get_historical_market_candlesticks = _ops_delegate(
+        "_historical_ops", "get_historical_market_candlesticks", "Historical operations"
+    )
     client_cls.list_quotes = _ops_delegate("_communications_ops", "list_quotes", "Communications operations")
     client_cls.get_quote = _ops_delegate("_communications_ops", "get_quote", "Communications operations")
-
-    # Remaining coverage: API keys
     client_cls.list_api_keys = _ops_delegate("_api_key_ops", "list_api_keys", "API key operations")
     client_cls.create_api_key = _ops_delegate("_api_key_ops", "create_api_key", "API key operations")
     client_cls.generate_api_key = _ops_delegate("_api_key_ops", "generate_api_key", "API key operations")
     client_cls.delete_api_key = _ops_delegate("_api_key_ops", "delete_api_key", "API key operations")
-
-    # Remaining coverage: Collections
     client_cls.get_structured_target = _ops_delegate("_collection_ops", "get_structured_target", "Collection operations")
     client_cls.create_collection_market = _ops_delegate("_collection_ops", "create_collection_market", "Collection operations")
     client_cls.lookup_collection_tickers = _ops_delegate("_collection_ops", "lookup_collection_tickers", "Collection operations")
     client_cls.get_collection_lookup_history = _ops_delegate("_collection_ops", "get_collection_lookup_history", "Collection operations")
-
-    # Remaining coverage: FCM
     client_cls.get_fcm_orders = _ops_delegate("_fcm_ops", "get_fcm_orders", "FCM operations")
     client_cls.get_fcm_positions = _ops_delegate("_fcm_ops", "get_fcm_positions", "FCM operations")
+
+
+def bind_client_methods(client_cls, session_getter, session_setter) -> None:
+    """Bind session and related properties to client class."""
+    _bind_properties_and_core(client_cls, session_getter, session_setter)
+    _bind_trading_operations(client_cls)
+    _bind_info_operations(client_cls)
+    _bind_discovery_and_remaining(client_cls)

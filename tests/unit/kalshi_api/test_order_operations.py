@@ -279,3 +279,205 @@ class TestOrderOperations:
                 await order_ops.create_order(order_request)
 
             assert "missing order_id" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_amend_order_price(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"ok": True})
+        result = await order_ops.amend_order("order-1", price_cents=50)
+        assert result == {"ok": True}
+
+    @pytest.mark.asyncio
+    async def test_amend_order_count(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"ok": True})
+        result = await order_ops.amend_order("order-1", count=10)
+        assert result == {"ok": True}
+
+    @pytest.mark.asyncio
+    async def test_amend_order_empty_id(self, order_ops):
+        with pytest.raises(KalshiClientError, match="must be provided"):
+            await order_ops.amend_order("")
+
+    @pytest.mark.asyncio
+    async def test_amend_order_no_changes(self, order_ops):
+        with pytest.raises(KalshiClientError, match="At least one"):
+            await order_ops.amend_order("order-1")
+
+    @pytest.mark.asyncio
+    async def test_decrease_order_reduce_by(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"ok": True})
+        result = await order_ops.decrease_order("order-1", reduce_by=5)
+        assert result == {"ok": True}
+
+    @pytest.mark.asyncio
+    async def test_decrease_order_reduce_to(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"ok": True})
+        result = await order_ops.decrease_order("order-1", reduce_to=3)
+        assert result == {"ok": True}
+
+    @pytest.mark.asyncio
+    async def test_decrease_order_empty_id(self, order_ops):
+        with pytest.raises(KalshiClientError, match="must be provided"):
+            await order_ops.decrease_order("")
+
+    @pytest.mark.asyncio
+    async def test_decrease_order_both_params(self, order_ops):
+        with pytest.raises(KalshiClientError, match="exactly one"):
+            await order_ops.decrease_order("order-1", reduce_by=5, reduce_to=3)
+
+    @pytest.mark.asyncio
+    async def test_decrease_order_no_params(self, order_ops):
+        with pytest.raises(KalshiClientError, match="exactly one"):
+            await order_ops.decrease_order("order-1")
+
+    @pytest.mark.asyncio
+    async def test_batch_cancel_orders(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"ok": True})
+        result = await order_ops.batch_cancel_orders(["id1", "id2"])
+        assert result == {"ok": True}
+
+    @pytest.mark.asyncio
+    async def test_batch_cancel_orders_empty(self, order_ops):
+        with pytest.raises(KalshiClientError, match="at least one"):
+            await order_ops.batch_cancel_orders([])
+
+    @pytest.mark.asyncio
+    async def test_batch_cancel_orders_exceeds_max(self, order_ops):
+        with pytest.raises(KalshiClientError, match="exceeds maximum"):
+            await order_ops.batch_cancel_orders([f"id{i}" for i in range(21)])
+
+    @pytest.mark.asyncio
+    async def test_batch_cancel_orders_empty_string(self, order_ops):
+        with pytest.raises(KalshiClientError, match="non-empty"):
+            await order_ops.batch_cancel_orders(["id1", ""])
+
+    @pytest.mark.asyncio
+    async def test_get_queue_position(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"position": 5})
+        result = await order_ops.get_queue_position("order-1")
+        assert result == {"position": 5}
+
+    @pytest.mark.asyncio
+    async def test_get_queue_position_empty_id(self, order_ops):
+        with pytest.raises(KalshiClientError, match="must be provided"):
+            await order_ops.get_queue_position("")
+
+    @pytest.mark.asyncio
+    async def test_get_queue_positions(self, order_ops, mock_request_builder):
+        mock_request_builder.execute_request = AsyncMock(return_value={"positions": []})
+        result = await order_ops.get_queue_positions(["id1", "id2"])
+        assert result == {"positions": []}
+
+    @pytest.mark.asyncio
+    async def test_get_queue_positions_empty_list(self, order_ops):
+        with pytest.raises(KalshiClientError, match="At least one"):
+            await order_ops.get_queue_positions([])
+
+    @pytest.mark.asyncio
+    async def test_get_queue_positions_empty_string(self, order_ops):
+        with pytest.raises(KalshiClientError, match="non-empty"):
+            await order_ops.get_queue_positions(["id1", ""])
+
+
+class TestBatchHelpers:
+    def test_validate_order_id_list_empty(self):
+        from common.kalshi_api.order_operations import _validate_order_id_list
+
+        with pytest.raises(KalshiClientError, match="At least one"):
+            _validate_order_id_list([])
+
+    def test_validate_order_id_list_blank_entry(self):
+        from common.kalshi_api.order_operations import _validate_order_id_list
+
+        with pytest.raises(KalshiClientError, match="non-empty"):
+            _validate_order_id_list(["a", ""])
+
+    def test_validate_order_id_list_valid(self):
+        from common.kalshi_api.order_operations import _validate_order_id_list
+
+        _validate_order_id_list(["a", "b"])
+
+    def test_build_batch_payloads(self):
+        from common.kalshi_api.order_operations import _build_batch_payloads
+
+        req = MagicMock()
+        with patch("common.kalshi_api.order_operations.build_order_payload", return_value={"ticker": "T"}):
+            result = _build_batch_payloads([req])
+            assert result == [{"ticker": "T"}]
+
+    def test_build_batch_payloads_error(self):
+        from common.kalshi_api.order_operations import _build_batch_payloads
+
+        req = MagicMock()
+        with patch("common.kalshi_api.order_operations.build_order_payload", side_effect=ValueError("bad")):
+            with pytest.raises(KalshiClientError):
+                _build_batch_payloads([req])
+
+    def test_parse_batch_response_not_dict(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        with pytest.raises(KalshiClientError, match="not a JSON object"):
+            _parse_batch_response([], [])
+
+    def test_parse_batch_response_missing_orders(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        with pytest.raises(KalshiClientError, match="missing"):
+            _parse_batch_response({}, [])
+
+    def test_parse_batch_response_count_mismatch(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        with pytest.raises(KalshiClientError, match="does not match"):
+            _parse_batch_response({"orders": [{}]}, [])
+
+    def test_parse_batch_response_entry_not_dict(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        req = MagicMock()
+        with pytest.raises(KalshiClientError, match="not a JSON object"):
+            _parse_batch_response({"orders": ["bad"]}, [req])
+
+    def test_parse_batch_response_success(self):
+        from common.data_models.trading import OrderAction, OrderSide, OrderType
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        req = MagicMock()
+        req.ticker = "T1"
+        req.side = OrderSide.YES
+        req.action = OrderAction.BUY
+        req.order_type = OrderType.LIMIT
+        req.trade_rule = "peak"
+        req.trade_reason = "Algorithm signal: peak weather"
+        req.client_order_id = "cid"
+        entry = {"order_id": "oid-1", "status": "resting"}
+        result = _parse_batch_response({"orders": [entry]}, [req])
+        assert len(result) == 1
+        assert result[0].order_response.order_id == "oid-1"
+
+    def test_parse_batch_response_error_entry(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        req = MagicMock()
+        entry = {"error_code": "INSUFFICIENT_FUNDS", "error_message": "Not enough"}
+        result = _parse_batch_response({"orders": [entry]}, [req])
+        assert result[0].error_code == "INSUFFICIENT_FUNDS"
+        assert result[0].order_response is None
+
+    def test_parse_batch_response_missing_status(self):
+        from common.kalshi_api.order_operations import _parse_batch_response
+
+        req = MagicMock()
+        entry = {"order_id": "oid-1"}
+        with pytest.raises(KalshiClientError, match="missing 'status'"):
+            _parse_batch_response({"orders": [entry]}, [req])
+
+    def test_parse_batch_order_status_valid(self):
+        from common.kalshi_api.order_operations import _parse_batch_order_status
+
+        assert _parse_batch_order_status("resting") == OrderStatus.RESTING
+
+    def test_parse_batch_order_status_invalid(self):
+        from common.kalshi_api.order_operations import _parse_batch_order_status
+
+        with pytest.raises(KalshiClientError, match="Unknown"):
+            _parse_batch_order_status("invalid_status")

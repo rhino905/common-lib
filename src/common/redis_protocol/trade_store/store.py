@@ -23,6 +23,29 @@ logger = logging.getLogger(__name__)
 _DEFAULT_MARKET_CATEGORY = "weather"
 
 
+class TradePriceUpdater:
+    """Updates last-known bid/ask prices on stored trade records."""
+
+    def __init__(self, repository, timezone, timezone_date_loader):
+        self._repository = repository
+        self._timezone = timezone
+        self._timezone_date = timezone_date_loader
+
+    async def update_prices(self, market_ticker: str, yes_bid: float, yes_ask: float) -> int:
+        """Update last_yes_bid and last_yes_ask on all trades matching ticker for today."""
+        today = self._timezone_date(self._timezone)
+        order_ids = await self._repository.load_all_for_date(today)
+        updated = 0
+        for order_id in order_ids:
+            trade = await self._repository.get(today, order_id)
+            if trade is not None and trade.market_ticker == market_ticker:
+                trade.last_yes_bid = yes_bid
+                trade.last_yes_ask = yes_ask
+                await self._repository.save_without_reindex(trade)
+                updated += 1
+        return updated
+
+
 class TradeStore:
     """
     Redis-backed store for Kalshi trade data.
@@ -51,6 +74,11 @@ class TradeStore:
         self._metadata_store = deps.metadata_store
         self._queries = deps.queries
         self._pnl = deps.pnl
+        self._price_updater = TradePriceUpdater(
+            deps.repository,
+            deps.timezone,
+            deps.deps.get_timezone_date_loader(),
+        )
 
     async def _get_redis(self) -> RedisClient:
         """Get Redis client with automatic reconnection."""
@@ -176,5 +204,13 @@ class TradeStore:
             "get_unrealized_pnl_history",
             lambda: self._pnl.get_unrealized_history(start_date, end_date),
         )
+
+    async def update_trade_prices(self, market_ticker: str, yes_bid: float, yes_ask: float) -> int:
+        """Update last-known bid/ask on all matching trades for today."""
+        return await self._executor.run_with_redis_guard(
+            "update_trade_prices",
+            lambda: self._price_updater.update_prices(market_ticker, yes_bid, yes_ask),
+        )
+
 
 __all__ = ["TradeStore", "OrderMetadataError", "TradeStoreError", "TradeStoreShutdownError"]

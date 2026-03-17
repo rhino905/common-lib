@@ -9,7 +9,7 @@ import pytest
 import redis.exceptions
 
 from common.redis_protocol.trade_store.errors import TradeStoreError, TradeStoreShutdownError
-from common.redis_protocol.trade_store.store_helpers.connection_manager_helpers.acquisition import (
+from common.redis_protocol.trade_store.store_helpers.connection_manager_helpers.base import (
     ConnectionAcquisitionHelper,
 )
 from common.redis_protocol.trade_store.store_helpers.connection_manager_helpers.retry import _build_retry_policy as create_retry_policy

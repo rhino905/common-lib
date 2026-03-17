@@ -236,5 +236,3 @@ async def _update_top_of_book(
         await store_optional(redis, market_key, "yes_ask_size", best_size)
 
     await BestPriceUpdater._recompute_direction(redis, market_key)
-
-
