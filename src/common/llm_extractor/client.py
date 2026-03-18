@@ -57,6 +57,7 @@ class AnthropicClient:
         *,
         json_prefill: str | None = "{",
         tools: list[dict] | None = None,
+        thinking_budget: int | None = None,
     ) -> MessageResponse:
         """Send a message to Claude and return a structured response."""
         messages = [{"role": "user", "content": user_content}]
@@ -69,7 +70,9 @@ class AnthropicClient:
             "system": system_prompt,
             "messages": messages,
         }
-        if self._temperature is not None:
+        if thinking_budget is not None:
+            payload["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
+        elif self._temperature is not None:
             payload["temperature"] = self._temperature
         if tools:
             payload["tools"] = tools

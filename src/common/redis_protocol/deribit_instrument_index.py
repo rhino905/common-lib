@@ -107,7 +107,7 @@ class DeribitInstrumentIndex:
             _FUTURE_INSTRUMENT_TYPE: {},
         }
 
-    async def initialize(self, market_store: Any) -> None:
+    async def initialize(self, market_store: Any, *, prior_count: int | None = None) -> None:
         """Full scan to populate index from Redis, replacing any prior state."""
         self._instruments = {}
         self._by_type_currency = {
@@ -121,10 +121,19 @@ class DeribitInstrumentIndex:
                 continue
             data_map = await fetch_all_hashes(redis_client, list(keys))
             register_loaded_data(data_map, self._instruments, self._register_key)
-        logger.info(
-            "DeribitInstrumentIndex initialized: %d instruments",
-            len(self._instruments),
-        )
+        new_count = len(self._instruments)
+        if prior_count is not None:
+            logger.info(
+                "DeribitInstrumentIndex re-initialized: %d → %d instruments (evicted %d stale)",
+                prior_count,
+                new_count,
+                prior_count - new_count,
+            )
+        else:
+            logger.info(
+                "DeribitInstrumentIndex initialized: %d instruments",
+                new_count,
+            )
 
     def apply_stream_update(self, instrument_key: str, fields: Dict[str, str]) -> None:
         """Merge stream payload into in-memory cache. No Redis IO."""
@@ -136,6 +145,20 @@ class DeribitInstrumentIndex:
         entry: Dict[str, str] = {"instrument_key": instrument_key, **fields}
         self._instruments[instrument_key] = entry
         self._register_key(instrument_key, fields)
+
+    def remove_instrument(self, instrument_key: str) -> bool:
+        """Remove an instrument from the cache and type/currency buckets.
+
+        Returns True if the instrument was present and removed.
+        """
+        if instrument_key not in self._instruments:
+            return False
+        del self._instruments[instrument_key]
+        for currency_bucket in self._by_type_currency.values():
+            for keys_list in currency_bucket.values():
+                if instrument_key in keys_list:
+                    keys_list.remove(instrument_key)
+        return True
 
     def get_options_by_currency(self, currency: str) -> List[Dict[str, str]]:
         """Return cached option instruments for a currency."""
@@ -162,16 +185,22 @@ class DeribitInstrumentIndex:
         """Number of indexed instruments."""
         return len(self._instruments)
 
-    async def reconcile(self, redis: Any) -> bool:
-        """Compare cache count to Redis; return True if diverged."""
+    async def reconcile(self, redis: Any, market_store: Any | None = None) -> bool:
+        """Compare cache count to Redis; auto-heal if *market_store* provided.
+
+        Returns True if divergence was detected (and healed when possible).
+        """
         redis_count = await _count_deribit_keys(redis)
         if abs(redis_count - self.instrument_count) <= _RECONCILE_TOLERANCE:
             return False
+        prior_count = self.instrument_count
         logger.warning(
-            "DeribitInstrumentIndex count divergence: cache=%d redis=%d — caller should re-initialize",
-            self.instrument_count,
+            "DeribitInstrumentIndex count divergence: cache=%d redis=%d",
+            prior_count,
             redis_count,
         )
+        if market_store is not None:
+            await self.initialize(market_store, prior_count=prior_count)
         return True
 
     def _get_by_type(self, currency: str, instrument_type: str) -> List[Dict[str, str]]:

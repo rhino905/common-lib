@@ -1,7 +1,6 @@
 {
   "market_catalog": {
-    "refresh_interval_seconds": 900,
-    "min_markets_per_event": 2
+    "refresh_interval_seconds": 900
   },
   "notifications": {
     "max_price_cents_display": 100

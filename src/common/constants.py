@@ -6,7 +6,7 @@ MAX_PRICE_CENTS = 99
 MIN_MARKET_PRICE_CENTS = 0
 MAX_MARKET_PRICE_CENTS = 100
 MAX_SETTLEMENT_PRICE_CENTS = 100
-VALID_ALGO_NAMES: frozenset[str] = frozenset({"crossarb", "peak", "edge", "weather", "pdf", "strike", "dutch", "claude"})
+VALID_ALGO_NAMES: frozenset[str] = frozenset({"baseline", "crossarb", "peak", "edge", "weather", "pdf", "strike", "dutch", "claude"})
 
 # Mathematical constants and precision thresholds
 FLOAT_TOLERANCE = 1e-10

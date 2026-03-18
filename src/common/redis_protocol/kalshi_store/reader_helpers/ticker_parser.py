@@ -6,6 +6,8 @@ Handles ticker parsing, normalization, and currency matching logic.
 
 from typing import Any
 
+from common.redis_schema.kalshi import is_short_duration_crypto_ticker
+
 
 class TickerParser:
     """Parse and validate Kalshi market ticker formats"""
@@ -43,6 +45,9 @@ class TickerParser:
             True if the market belongs to the currency, False otherwise
         """
         if not market_ticker or not currency:
+            return False
+
+        if is_short_duration_crypto_ticker(market_ticker):
             return False
 
         ticker_upper = market_ticker.upper()

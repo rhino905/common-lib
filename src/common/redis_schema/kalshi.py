@@ -145,3 +145,21 @@ def is_supported_kalshi_ticker(ticker: str) -> bool:
         return False
     display = ticker.strip().upper()
     return _match_supported_prefix(display) is not None
+
+
+_SHORT_DURATION_CRYPTO_PREFIXES = ("KXBTC", "KXETH")
+
+
+def is_short_duration_crypto_ticker(ticker: str) -> bool:
+    """Return True for short-duration BTC/ETH tickers (e.g. KXBTC15M, KXETH15M).
+
+    Matches KXBTC/KXETH tickers whose prefix (before the first dash) ends with 'M',
+    indicating a minute-based contract (15M, 5M, etc.).
+    """
+    if not ticker:
+        return False
+    upper = ticker.upper()
+    if not upper.startswith(_SHORT_DURATION_CRYPTO_PREFIXES):
+        return False
+    prefix = upper.split("-", 1)[0]
+    return prefix.endswith("M")

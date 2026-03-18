@@ -406,6 +406,42 @@ def get_sync_redis_client() -> redis.Redis:
     )
 
 
+def reset_all_redis_pools(new_host: str) -> None:
+    """Tear down all Redis pools and point future connections at *new_host*.
+
+    Called from the TUI poller thread when the user switches servers.
+    After this call, subsequent ``get_redis_pool()`` / ``get_sync_redis_pool()``
+    invocations will create fresh pools using *new_host*.
+    """
+    global _sync_pool
+    import os
+
+    from common.config.shared import get_redis_settings
+
+    os.environ["REDIS_HOST"] = new_host
+
+    # Clear the cached RedisSettings so the new host is picked up
+    get_redis_settings.cache_clear()
+
+    # Clear the lazy-loaded config values that derive from RedisSettings
+    config._lazy_cache.clear()  # pyright: ignore[reportPrivateUsage]
+
+    # Tear down the global synchronous pool
+    with _sync_pool_guard:
+        if _sync_pool is not None:
+            _sync_pool.disconnect()
+            _sync_pool = None
+
+    # Tear down thread-local async pool (safe: caller is on the poller thread)
+    pool: redis.asyncio.ConnectionPool | None = getattr(_thread_local, "pool", None)
+    if pool is not None:
+        _thread_local.pool = None
+        _thread_local.pool_loop = None
+
+    _redis_health_monitor.record_pool_cleanup()
+    logger.info("All Redis pools reset; new host=%s", new_host)
+
+
 class RedisConnection:
     """
     Redis connection wrapper using unified pool.

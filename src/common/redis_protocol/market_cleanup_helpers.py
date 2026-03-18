@@ -125,19 +125,19 @@ class ExpiredMarketCleaner:
         return is_expired_kalshi(expiration_time_str, self._grace_period_days)
 
     async def cleanup_deribit_options(self) -> int:
-        """Clean up expired Deribit options."""
-        return await self._cleanup_deribit_instruments("option")
+        """Clean up expired Deribit options. Returns count deleted."""
+        return len(await self.cleanup_deribit_instruments_returning_keys("option"))
 
     async def cleanup_deribit_futures(self) -> int:
-        """Clean up expired Deribit futures (excludes perpetuals)."""
-        return await self._cleanup_deribit_instruments("future")
+        """Clean up expired Deribit futures (excludes perpetuals). Returns count deleted."""
+        return len(await self.cleanup_deribit_instruments_returning_keys("future"))
 
-    async def _cleanup_deribit_instruments(self, instrument_type: str) -> int:
-        """Clean up expired Deribit instruments of the specified type."""
+    async def cleanup_deribit_instruments_returning_keys(self, instrument_type: str) -> list[str]:
+        """Clean up expired Deribit instruments. Returns deleted key names."""
         keys_to_delete = await self._scan_expired_deribit_keys(instrument_type)
         if keys_to_delete:
             await self._delete_deribit_keys(keys_to_delete, instrument_type)
-        return len(keys_to_delete)
+        return keys_to_delete
 
     async def _scan_expired_deribit_keys(self, instrument_type: str) -> list[str]:
         """Scan and return expired Deribit instrument keys."""

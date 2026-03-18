@@ -206,7 +206,7 @@ class TestDeribitReconcile:
                 {"instrument_type": "option", "currency": "BTC", "best_bid": "100", "best_ask": "105"},
             )
 
-        redis = _mock_deribit_redis(btc_count=14, eth_count=0)
+        redis = _mock_deribit_redis(btc_count=11, eth_count=0)
         assert await index.reconcile(redis) is False
 
     @pytest.mark.asyncio
