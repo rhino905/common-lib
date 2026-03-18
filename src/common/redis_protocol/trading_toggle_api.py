@@ -35,15 +35,15 @@ logger = logging.getLogger(__name__)
 
 
 def _persist_config(key: str, value: str) -> None:
-    """Best-effort persist config key to SQLite."""
-    from common.persistence import save_config
+    """Persist config key to DynamoDB."""
+    from common.config_store import save_config
 
     save_config(key, value)
 
 
 def _persist_config_batch(items: List[tuple[str, str]]) -> None:
-    """Best-effort persist multiple config keys to SQLite."""
-    from common.persistence import save_config_batch
+    """Persist multiple config keys to DynamoDB."""
+    from common.config_store import save_config_batch
 
     save_config_batch(items)
 
