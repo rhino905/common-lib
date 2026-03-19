@@ -10,6 +10,7 @@ from common.redis_protocol.close_positions_command import (
     CLOSE_POSITIONS_RESULT_KEY,
     COMMAND_TTL_SECONDS,
     RESULT_TTL_SECONDS,
+    ClosePositionsCommand,
     ClosePositionsResult,
     clear_close_positions_command,
     clear_close_positions_result,
@@ -63,16 +64,17 @@ class TestRequestCloseAllPositions:
         with patch("common.time_utils.get_current_utc") as mock_time:
             mock_time.return_value.isoformat.return_value = "2024-01-15T12:00:00+00:00"
 
-            await request_close_all_positions(mock_redis)
+            await request_close_all_positions(mock_redis, mode="live", exchange="kalshi")
 
-            mock_redis.set.assert_called_once_with(CLOSE_POSITIONS_COMMAND_KEY, "2024-01-15T12:00:00+00:00", ex=COMMAND_TTL_SECONDS)
+            expected_payload = json.dumps({"timestamp": "2024-01-15T12:00:00+00:00", "mode": "live", "exchange": "kalshi"})
+            mock_redis.set.assert_called_once_with(CLOSE_POSITIONS_COMMAND_KEY, expected_payload, ex=COMMAND_TTL_SECONDS)
 
     @pytest.mark.asyncio
     async def test_publishes_to_stream(self, mock_redis):
         with patch("common.time_utils.get_current_utc") as mock_time:
             mock_time.return_value.isoformat.return_value = "2024-01-15T12:00:00+00:00"
 
-            await request_close_all_positions(mock_redis)
+            await request_close_all_positions(mock_redis, mode="live", exchange="kalshi")
 
             mock_redis.xadd.assert_called_once()
             call_args = mock_redis.xadd.call_args
@@ -80,6 +82,8 @@ class TestRequestCloseAllPositions:
             fields = call_args[0][1]
             assert fields["timestamp"] == "2024-01-15T12:00:00+00:00"
             assert fields["action"] == "close_all"
+            assert fields["mode"] == "live"
+            assert fields["exchange"] == "kalshi"
 
 
 class TestGetClosePositionsCommand:
@@ -101,20 +105,28 @@ class TestGetClosePositionsCommand:
         mock_redis.get.assert_called_once_with(CLOSE_POSITIONS_COMMAND_KEY)
 
     @pytest.mark.asyncio
-    async def test_returns_timestamp_from_bytes(self, mock_redis):
-        mock_redis.get = AsyncMock(return_value=b"2024-01-15T12:00:00+00:00")
+    async def test_returns_command_from_bytes(self, mock_redis):
+        payload = json.dumps({"timestamp": "2024-01-15T12:00:00+00:00", "mode": "live", "exchange": "kalshi"})
+        mock_redis.get = AsyncMock(return_value=payload.encode("utf-8"))
 
         result = await get_close_positions_command(mock_redis)
 
-        assert result == "2024-01-15T12:00:00+00:00"
+        assert isinstance(result, ClosePositionsCommand)
+        assert result.timestamp == "2024-01-15T12:00:00+00:00"
+        assert result.mode == "live"
+        assert result.exchange == "kalshi"
 
     @pytest.mark.asyncio
-    async def test_returns_timestamp_from_string(self, mock_redis):
-        mock_redis.get = AsyncMock(return_value="2024-01-15T12:00:00+00:00")
+    async def test_returns_command_from_string(self, mock_redis):
+        payload = json.dumps({"timestamp": "2024-01-15T12:00:00+00:00", "mode": "paper", "exchange": "deribit"})
+        mock_redis.get = AsyncMock(return_value=payload)
 
         result = await get_close_positions_command(mock_redis)
 
-        assert result == "2024-01-15T12:00:00+00:00"
+        assert isinstance(result, ClosePositionsCommand)
+        assert result.timestamp == "2024-01-15T12:00:00+00:00"
+        assert result.mode == "paper"
+        assert result.exchange == "deribit"
 
 
 class TestClearClosePositionsCommand:
