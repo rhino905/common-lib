@@ -46,6 +46,7 @@ class StreamConfig:
     coalesce: bool = False
     max_concurrent_dispatches: int = 1
     handler_timeout_s: float = 0
+    max_lag_before_skip: int = 0
 
 
 @dataclass
@@ -167,6 +168,19 @@ class RedisStreamSubscriber:
         self._retry_counts.clear()
         logger.info("%s stopped", self._subscriber_name)
 
+    async def _on_backlog_skip(self, stream: str, group: str, lag: int) -> None:
+        """Publish a service event when a backlog skip occurs."""
+        from common.service_events import publish_service_event
+
+        await publish_service_event(
+            self._redis_client,
+            service=self._subscriber_name,
+            event_type="stream_backlog_skip",
+            severity="warning",
+            message=f"Skipped {lag} stale messages on {stream}/{group}",
+            details={"stream": stream, "group": group, "lag": lag},
+        )
+
     async def _read_loop(self) -> None:
         """Read entries from the stream and enqueue for processing."""
         await stream_read_loop(
@@ -175,6 +189,7 @@ class RedisStreamSubscriber:
             self._config,
             self._queue,
             self._subscriber_name,
+            on_skip=self._on_backlog_skip if self._config.max_lag_before_skip > 0 else None,
         )
 
     async def _consume_queue(self) -> None:

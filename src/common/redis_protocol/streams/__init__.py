@@ -19,7 +19,6 @@ from .constants import (
     SIGNALS_STRUCTURE_CONSUMER_GROUP,
     STREAM_DEFAULT_MAXLEN,
     TRACKER_CONSUMER_GROUP,
-    TRADE_EVENTS_STREAM,
     algo_event_stream,
 )
 from .consumer_group import claim_pending_entries, ensure_consumer_group, reset_group_position
@@ -52,7 +51,6 @@ __all__ = [
     "StreamConfig",
     "SubscriberHealthInfo",
     "TRACKER_CONSUMER_GROUP",
-    "TRADE_EVENTS_STREAM",
     "algo_event_stream",
     "claim_pending_entries",
     "decode_stream_response",

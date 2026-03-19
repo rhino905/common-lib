@@ -143,7 +143,6 @@ Persistent message delivery infrastructure replacing pub/sub for critical data f
 | `stream:market_event_updates` | Market data change notifications |
 | `stream:close_positions` | Position close commands |
 | `stream:service_events` | Service lifecycle events |
-| `stream:trade_events` | Trade execution events |
 | `stream:deribit_market` | Deribit market updates |
 | `stream:poly_market` | Polymarket data updates |
 

@@ -12,7 +12,6 @@ CLOSE_POSITIONS_STREAM = "stream:close_positions"
 DERIBIT_MARKET_STREAM = "stream:deribit_market_updates"
 SERVICE_EVENTS_STREAM = "stream:service_events"
 POLY_MARKET_STREAM = "stream:poly_market_updates"
-TRADE_EVENTS_STREAM = "stream:trade_events"
 
 
 def algo_event_stream(algo: str) -> str:
@@ -61,7 +60,6 @@ __all__ = [
     "SIGNALS_STRUCTURE_CONSUMER_GROUP",
     "STREAM_DEFAULT_MAXLEN",
     "TRACKER_CONSUMER_GROUP",
-    "TRADE_EVENTS_STREAM",
     "XAUTOCLAIM_MIN_RESULT_LENGTH",
     "algo_event_stream",
 ]
