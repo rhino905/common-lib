@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Dict, Optional
 
+from common.constants import VALID_ALGO_NAMES
+
 from .typing import ensure_awaitable
 
 if TYPE_CHECKING:
@@ -202,7 +204,7 @@ async def read_all_algo_stats(redis: "Redis") -> Dict[str, AlgoStatsData]:
     Returns:
         Dict mapping algo name to stats
     """
-    algos = ["peak", "edge", "pdf", "weather", "claude", "crossarb", "dutch", "strike"]
+    algos = sorted(VALID_ALGO_NAMES)
     keys = [_build_stats_key(algo) for algo in algos]
 
     pipe = redis.pipeline()

@@ -28,6 +28,15 @@ COMMAND_TTL_SECONDS = 60
 
 
 @dataclass
+class ClosePositionsCommand:
+    """Parsed close positions command with scope."""
+
+    timestamp: str
+    mode: str
+    exchange: str
+
+
+@dataclass
 class ClosePositionsResult:
     """Result of close all positions command."""
 
@@ -36,41 +45,49 @@ class ClosePositionsResult:
     timestamp: str
 
 
-async def request_close_all_positions(redis: "Redis") -> None:
+async def request_close_all_positions(redis: "Redis", mode: str, exchange: str) -> None:
     """
-    Request closing all positions by writing current timestamp to Redis.
-
-    The command key is the source of truth; the stream notification
-    guarantees the subscriber wakes up even if it was offline when
-    the command was issued.
+    Request closing all positions by writing a scoped JSON payload to Redis.
 
     Args:
         redis: Redis client
+        mode: Trading mode to close (e.g. "live")
+        exchange: Exchange to close positions on (e.g. "kalshi")
     """
     from common.time_utils import get_current_utc
 
     timestamp = get_current_utc().isoformat()
-    await ensure_awaitable(redis.set(CLOSE_POSITIONS_COMMAND_KEY, timestamp, ex=COMMAND_TTL_SECONDS))
-    await stream_publish(redis, CLOSE_POSITIONS_STREAM, {"timestamp": timestamp, "action": "close_all"})
-    logger.info("Close all positions command issued at %s", timestamp)
+    payload = json.dumps({"timestamp": timestamp, "mode": mode, "exchange": exchange})
+    await ensure_awaitable(redis.set(CLOSE_POSITIONS_COMMAND_KEY, payload, ex=COMMAND_TTL_SECONDS))
+    await stream_publish(
+        redis,
+        CLOSE_POSITIONS_STREAM,
+        {"timestamp": timestamp, "action": "close_all", "mode": mode, "exchange": exchange},
+    )
+    logger.info("Close all positions command issued at %s (mode=%s exchange=%s)", timestamp, mode, exchange)
 
 
-async def get_close_positions_command(redis: "Redis") -> Optional[str]:
+async def get_close_positions_command(redis: "Redis") -> Optional[ClosePositionsCommand]:
     """
-    Get the close positions command timestamp if present.
+    Get the close positions command if present.
 
     Args:
         redis: Redis client
 
     Returns:
-        ISO timestamp string if command is pending, None otherwise
+        ClosePositionsCommand if command is pending, None otherwise
     """
     value = await ensure_awaitable(redis.get(CLOSE_POSITIONS_COMMAND_KEY))
     if value is None:
         return None
     if isinstance(value, bytes):
         value = value.decode("utf-8")
-    return str(value)
+    data = json.loads(value)
+    return ClosePositionsCommand(
+        timestamp=data["timestamp"],
+        mode=data["mode"],
+        exchange=data["exchange"],
+    )
 
 
 async def clear_close_positions_command(redis: "Redis") -> None:
@@ -144,6 +161,7 @@ async def clear_close_positions_result(redis: "Redis") -> None:
 __all__ = [
     "CLOSE_POSITIONS_COMMAND_KEY",
     "CLOSE_POSITIONS_RESULT_KEY",
+    "ClosePositionsCommand",
     "ClosePositionsResult",
     "clear_close_positions_command",
     "clear_close_positions_result",

@@ -1,12 +1,26 @@
 """Constants package for shared constant values."""
 
+import json
+from pathlib import Path
+
+_ALGOS_CONFIG_PATH = Path(__file__).parent / "config" / "algos.json"
+
 # Trading price and algo constants
 MIN_PRICE_CENTS = 1
 MAX_PRICE_CENTS = 99
 MIN_MARKET_PRICE_CENTS = 0
 MAX_MARKET_PRICE_CENTS = 100
 MAX_SETTLEMENT_PRICE_CENTS = 100
-VALID_ALGO_NAMES: frozenset[str] = frozenset({"baseline", "crossarb", "peak", "edge", "weather", "pdf", "strike", "dutch", "claude"})
+
+
+def _load_algo_names() -> frozenset[str]:
+    """Load canonical algo names from config/algos.json."""
+    with _ALGOS_CONFIG_PATH.open() as f:
+        data = json.load(f)
+    return frozenset(data["algos"])
+
+
+VALID_ALGO_NAMES: frozenset[str] = _load_algo_names()
 
 # Mathematical constants and precision thresholds
 FLOAT_TOLERANCE = 1e-10

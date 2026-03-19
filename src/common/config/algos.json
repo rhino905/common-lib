@@ -1,0 +1,13 @@
+{
+  "algos": [
+    "baseline",
+    "claude",
+    "crossarb",
+    "dutch",
+    "edge",
+    "peak",
+    "pdf",
+    "strike",
+    "weather"
+  ]
+}
