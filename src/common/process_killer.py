@@ -89,6 +89,8 @@ SERVICE_PROCESS_PATTERNS = {
     "cfb": ["-m cfb", "-m src.cfb"],
     "weather": ["-m weather", "-m src.weather"],
     "tracker": ["-m tracker", "-m src.tracker"],
+    "tracker_exchange": ["-m tracker.tracker_exchange"],
+    "tracker_algo": ["-m tracker.tracker_algo"],
     "price_alert": ["-m price_alert", "-m src.price_alert"],
     "pdf": ["-m pdf", "-m src.pdf"],
     "poly": ["-m poly", "-m src.poly"],

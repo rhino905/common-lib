@@ -34,5 +34,11 @@
   },
   "cfb": {
     "price_prefix": "cfb"
+  },
+  "poly": {
+    "market_prefix": "markets:poly"
+  },
+  "polyus": {
+    "market_prefix": "markets:polyus"
   }
 }

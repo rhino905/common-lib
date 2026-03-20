@@ -5,7 +5,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from common.redis_protocol.kalshi_store.event_market_index import EventMarketIndex
+from common.redis_protocol.kalshi_store.event_market_index import (
+    EventMarketIndex,
+    _filter_market_keys,
+    _index_scanned_markets,
+    _load_exchange_markets,
+)
 
 
 def _make_market(event_ticker: str, market_ticker: str) -> dict:
@@ -194,12 +199,17 @@ class TestApplyStreamUpdate:
 
 
 def _mock_redis_scan(key_count: int) -> MagicMock:
-    """Build a mock redis that returns key_count plain market keys from SCAN."""
+    """Build a mock redis that returns key_count plain market keys from SCAN.
+
+    Only returns keys for the kalshi pattern; poly/polyus patterns return empty.
+    """
     redis = MagicMock()
-    keys = [f"markets:kalshi:MKT-{i}" for i in range(key_count)]
+    keys = [f"markets:kalshi:binary:MKT-{i}" for i in range(key_count)]
 
     async def mock_scan(cursor=0, match="", count=500):
-        return 0, keys
+        if "kalshi" in match:
+            return 0, keys
+        return 0, []
 
     redis.scan = AsyncMock(side_effect=mock_scan)
     return redis
@@ -259,18 +269,20 @@ class TestReconcile:
         await index.initialize(store)
 
         redis = MagicMock()
-        keys = [
-            "markets:kalshi:MKT-0",
-            "markets:kalshi:MKT-1",
-            "markets:kalshi:MKT-2",
-            "markets:kalshi:MKT-3",
-            "markets:kalshi:MKT-4",
-            "markets:kalshi:MKT-0:trading_signal",
-            "markets:kalshi:MKT-1:position_state",
+        kalshi_keys = [
+            "markets:kalshi:binary:MKT-0",
+            "markets:kalshi:binary:MKT-1",
+            "markets:kalshi:binary:MKT-2",
+            "markets:kalshi:binary:MKT-3",
+            "markets:kalshi:binary:MKT-4",
+            "markets:kalshi:binary:MKT-0:trading_signal",
+            "markets:kalshi:binary:MKT-1:position_state",
         ]
 
         async def mock_scan(cursor=0, match="", count=500):
-            return 0, keys
+            if "kalshi" in match:
+                return 0, kalshi_keys
+            return 0, []
 
         redis.scan = AsyncMock(side_effect=mock_scan)
         assert await index.reconcile(redis) is False
@@ -386,8 +398,8 @@ class TestInitializeWithAlternativeTicker:
         assert index.get_market("MKT-A1") is not None
 
 
-class TestCountKalshiKeysBytes:
-    """Tests for _count_kalshi_keys with bytes keys."""
+class TestCountMarketKeysBytes:
+    """Tests for _count_market_keys with bytes keys."""
 
     @pytest.mark.asyncio
     async def test_reconcile_with_bytes_keys(self):
@@ -399,17 +411,20 @@ class TestCountKalshiKeysBytes:
         await index.initialize(store)
 
         redis = MagicMock()
-        keys = [
-            b"markets:kalshi:MKT-0",
-            b"markets:kalshi:MKT-1",
-            b"markets:kalshi:MKT-2",
+        kalshi_keys = [
+            b"markets:kalshi:binary:MKT-0",
+            b"markets:kalshi:binary:MKT-1",
+            b"markets:kalshi:binary:MKT-2",
         ]
 
         async def mock_scan(cursor=0, match="", count=500):
-            return 0, keys
+            if "kalshi" in match:
+                return 0, kalshi_keys
+            return 0, []
 
         redis.scan = AsyncMock(side_effect=mock_scan)
-        assert await index.reconcile(redis) is False
+        result = await index.reconcile(redis)
+        assert result is False
 
     @pytest.mark.asyncio
     async def test_reconcile_bytes_keys_excludes_subkeys(self):
@@ -421,14 +436,201 @@ class TestCountKalshiKeysBytes:
         await index.initialize(store)
 
         redis = MagicMock()
-        keys = [
-            b"markets:kalshi:MKT-0",
-            b"markets:kalshi:MKT-1",
-            b"markets:kalshi:MKT-0:trading_signal",
+        kalshi_keys = [
+            b"markets:kalshi:binary:MKT-0",
+            b"markets:kalshi:binary:MKT-1",
+            b"markets:kalshi:binary:MKT-0:trading_signal",
         ]
 
         async def mock_scan(cursor=0, match="", count=500):
-            return 0, keys
+            if "kalshi" in match:
+                return 0, kalshi_keys
+            return 0, []
 
         redis.scan = AsyncMock(side_effect=mock_scan)
         assert await index.reconcile(redis) is False
+
+
+class TestFilterMarketKeys:
+    """Tests for _filter_market_keys helper."""
+
+    def test_filters_subkeys(self):
+        keys = [
+            "markets:poly:MKT-0",
+            "markets:poly:MKT-0:trading_signal",
+            "markets:poly:MKT-1",
+            "markets:poly:MKT-1:position_state",
+        ]
+        assert _filter_market_keys(keys) == ["markets:poly:MKT-0", "markets:poly:MKT-1"]
+
+    def test_decodes_bytes_keys(self):
+        keys = [b"markets:poly:MKT-0", b"markets:poly:MKT-0:trading_signal"]
+        assert _filter_market_keys(keys) == ["markets:poly:MKT-0"]
+
+    def test_empty_input(self):
+        assert _filter_market_keys([]) == []
+
+
+class TestIndexScannedMarkets:
+    """Tests for _index_scanned_markets helper."""
+
+    def test_indexes_valid_markets(self):
+        valid_keys = ["markets:poly:MKT-A", "markets:poly:MKT-B"]
+        results = [
+            {b"market_ticker": b"MKT-A", b"event_ticker": b"EVT-A", b"price": b"50"},
+            {b"market_ticker": b"MKT-B", b"event_ticker": b"EVT-B", b"price": b"60"},
+        ]
+        registered = []
+        cache: dict = {}
+        count = _index_scanned_markets(
+            valid_keys,
+            results,
+            lambda e, m: registered.append((e, m)),
+            cache,
+        )
+        assert count == len(valid_keys)
+        assert len(cache) == len(valid_keys)
+        assert ("EVT-A", "MKT-A") in registered
+
+    def test_skips_empty_results(self):
+        valid_keys = ["markets:poly:MKT-A", "markets:poly:MKT-B"]
+        results = [{}, {b"market_ticker": b"MKT-B", b"price": b"60"}]
+        cache: dict = {}
+        count = _index_scanned_markets(valid_keys, results, lambda e, m: None, cache)
+        assert count == 1
+
+    def test_skips_market_without_ticker(self):
+        valid_keys = ["markets:poly:MKT-A"]
+        results = [{b"event_ticker": b"EVT-A"}]
+        cache: dict = {}
+        count = _index_scanned_markets(valid_keys, results, lambda e, m: None, cache)
+        assert count == 0
+
+    def test_indexes_market_without_event_ticker(self):
+        valid_keys = ["markets:poly:MKT-A"]
+        results = [{b"market_ticker": b"MKT-A", b"price": b"50"}]
+        registered = []
+        cache: dict = {}
+        count = _index_scanned_markets(
+            valid_keys,
+            results,
+            lambda e, m: registered.append((e, m)),
+            cache,
+        )
+        assert count == 1
+        assert len(registered) == 0
+        assert "MKT-A" in cache
+
+    def test_uses_ticker_field_as_alternative(self):
+        valid_keys = ["markets:poly:MKT-A"]
+        results = [{b"ticker": b"MKT-A", b"event_ticker": b"EVT-A"}]
+        cache: dict = {}
+        count = _index_scanned_markets(valid_keys, results, lambda e, m: None, cache)
+        assert count == 1
+        assert "MKT-A" in cache
+
+
+class TestLoadExchangeMarkets:
+    """Tests for _load_exchange_markets helper."""
+
+    @pytest.mark.asyncio
+    async def test_loads_markets_from_scan(self):
+        redis = MagicMock()
+        redis.scan = AsyncMock(return_value=(0, [b"markets:poly:MKT-A"]))
+        pipe = MagicMock()
+        pipe.hgetall = MagicMock()
+        pipe.execute = AsyncMock(
+            return_value=[{b"market_ticker": b"MKT-A", b"event_ticker": b"EVT-A"}],
+        )
+        redis.pipeline = MagicMock(return_value=pipe)
+
+        registered = []
+        cache: dict = {}
+        count = await _load_exchange_markets(
+            redis,
+            "markets:poly:*",
+            lambda e, m: registered.append((e, m)),
+            cache,
+        )
+        assert count == 1
+        assert "MKT-A" in cache
+
+    @pytest.mark.asyncio
+    async def test_skips_subkey_entries(self):
+        redis = MagicMock()
+        redis.scan = AsyncMock(return_value=(0, [b"markets:poly:MKT-A:trading_signal"]))
+
+        cache: dict = {}
+        count = await _load_exchange_markets(
+            redis,
+            "markets:poly:*",
+            lambda e, m: None,
+            cache,
+        )
+        assert count == 0
+
+
+class TestGetMarketKey:
+    """Tests for get_market_key with different sources."""
+
+    @pytest.mark.asyncio
+    async def test_returns_cached_market_key(self):
+        store = MagicMock()
+        store.get_all_markets = AsyncMock(
+            return_value=[{**_make_market("EVT-A", "MKT-A1"), "market_key": "custom:key:MKT-A1"}],
+        )
+        index = EventMarketIndex()
+        await index.initialize(store)
+        assert index.get_market_key("MKT-A1") == "custom:key:MKT-A1"
+
+    @pytest.mark.asyncio
+    async def test_builds_key_from_source_exchange(self, stub_schema_config):
+        store = MagicMock()
+        store.get_all_markets = AsyncMock(
+            return_value=[{**_make_market("EVT-A", "MKT-A1"), "source_exchange": "poly"}],
+        )
+        index = EventMarketIndex()
+        await index.initialize(store)
+        key = index.get_market_key("MKT-A1")
+        assert "MKT-A1" in key
+
+    def test_unknown_ticker_uses_kalshi_builder(self):
+        index = EventMarketIndex()
+        key = index.get_market_key("UNKNOWN-TICKER")
+        assert "UNKNOWN-TICKER" in key
+
+
+class TestRefreshMarketWithCachedKey:
+    """Tests for refresh_market using cached market_key."""
+
+    @pytest.mark.asyncio
+    async def test_refresh_uses_cached_market_key(self):
+        store = MagicMock()
+        store.get_all_markets = AsyncMock(
+            return_value=[{**_make_market("EVT-A", "MKT-A1"), "market_key": "custom:key:MKT-A1"}],
+        )
+        index = EventMarketIndex()
+        await index.initialize(store)
+
+        redis = MagicMock()
+        redis.hgetall = AsyncMock(return_value={b"yes_bid": b"70"})
+        result = await index.refresh_market(redis, "MKT-A1")
+
+        assert result is not None
+        redis.hgetall.assert_called_once_with("custom:key:MKT-A1")
+
+
+class TestInitializeWithRedis:
+    """Tests for initialize with redis parameter for poly markets."""
+
+    @pytest.mark.asyncio
+    async def test_initialize_with_poly_markets(self, stub_schema_config):
+        store = MagicMock()
+        store.get_all_markets = AsyncMock(return_value=[_make_market("EVT-A", "MKT-A1")])
+
+        redis = MagicMock()
+        redis.scan = AsyncMock(return_value=(0, []))
+        index = EventMarketIndex()
+        await index.initialize(store, redis=redis)
+        assert index.market_count >= 1
+        assert redis.scan.call_count == 2

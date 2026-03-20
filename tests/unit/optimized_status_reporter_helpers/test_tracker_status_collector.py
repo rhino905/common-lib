@@ -72,6 +72,29 @@ async def test_collect_tracker_status_returns_error_on_exception(caplog):
     assert "Failed to get tracker status" in caplog.text
 
 
+@pytest.mark.asyncio
+async def test_collect_tracker_status_no_controller_no_tracker_info():
+    """When tracker_controller is None and no 'tracker' in process_info, running key is always set."""
+    process_manager = SimpleNamespace(process_info={})
+    collector = TrackerStatusCollector(process_manager, tracker_controller=None)
+    status = await collector.collect_tracker_status()
+    assert status["running"] is False
+    assert "status_summary" in status
+
+
+@pytest.mark.asyncio
+async def test_collect_tracker_status_error_still_populates_running(caplog):
+    """Even when tracker controller raises, the returned dict has a 'running' key."""
+    tracker_controller = MagicMock()
+    tracker_controller.get_tracker_status = AsyncMock(side_effect=RuntimeError("boom"))
+    process_manager = SimpleNamespace(process_info={})
+    collector = TrackerStatusCollector(process_manager, tracker_controller)
+    caplog.set_level("ERROR")
+    status = await collector.collect_tracker_status()
+    assert status["running"] is False
+    assert "status_summary" in status
+
+
 def test_merge_tracker_service_state_normalizes():
     collector = TrackerStatusCollector(process_manager=SimpleNamespace(process_info={}), tracker_controller=None)
     running = [{"name": "deribit"}]

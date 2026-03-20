@@ -23,10 +23,14 @@ from common.constants import MAX_PRICE_CENTS
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 _STANDARD_CATEGORY = "standard"
+_INDEX_CATEGORY = "index"
 _MAKER_FEE_KEY = "maker_fee_coefficient"
 _TAKER_FEE_KEY = "taker_fee_coefficient"
 
 _UPPER_PREFIXES_CACHE: tuple[str, ...] | None = None
+# Per-ticker category cache: ticker -> category string.
+# Market tickers never change category, so this is safe to cache indefinitely.
+_TICKER_CATEGORY_CACHE: Dict[str, str] = {}
 
 
 def _validate_config(config: Dict[str, Any], config_path: str) -> None:
@@ -94,12 +98,14 @@ def _get_upper_prefixes(config: Dict[str, Any]) -> tuple[str, ...]:
 
 def _get_market_category(market_ticker: str, config: Dict[str, Any]) -> str:
     """Return the fee category for *market_ticker* (e.g. ``'standard'`` or ``'index'``)."""
+    cached = _TICKER_CATEGORY_CACHE.get(market_ticker)
+    if cached is not None:
+        return cached
 
     ticker_upper = market_ticker.upper()
-    if ticker_upper.startswith(_get_upper_prefixes(config)):
-        return "index"
-
-    return _STANDARD_CATEGORY
+    category = _INDEX_CATEGORY if ticker_upper.startswith(_get_upper_prefixes(config)) else _STANDARD_CATEGORY
+    _TICKER_CATEGORY_CACHE[market_ticker] = category
+    return category
 
 
 def calculate_fees(

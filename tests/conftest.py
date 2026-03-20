@@ -583,6 +583,8 @@ def stub_schema_config(monkeypatch):
         monitoring_history_prefix="history:monitoring",
         monitoring_monitor_jobs_prefix="jobs:monitoring",
         cfb_price_prefix="prices:cfb",
+        poly_market_prefix="markets:poly",
+        polyus_market_prefix="markets:polyus",
     )
 
     # Mock the class variable and the load method
@@ -622,6 +624,8 @@ def schema_config_factory(monkeypatch):
             "monitoring_history_prefix": "history:monitoring",
             "monitoring_monitor_jobs_prefix": "jobs:monitoring",
             "cfb_price_prefix": "prices:cfb",
+            "poly_market_prefix": "markets:poly",
+            "polyus_market_prefix": "markets:polyus",
         }
         merged = {**defaults, **kwargs}
         config = RedisSchemaConfig(**merged)

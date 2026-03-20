@@ -60,7 +60,46 @@ class SubscriberHealthInfo:
     running: bool
 
 
-class RedisStreamSubscriber:
+def build_subscriber_health_info(
+    last_processed_time: float,
+    messages_processed: int,
+    queue: asyncio.Queue,
+    running: bool,
+) -> SubscriberHealthInfo:
+    """Build a SubscriberHealthInfo from common subscriber attributes."""
+    return SubscriberHealthInfo(
+        last_processed_time=last_processed_time,
+        messages_processed=messages_processed,
+        queue_size=queue.qsize(),
+        queue_maxsize=queue.maxsize,
+        running=running,
+    )
+
+
+class _SubscriberHealthMixin:
+    """Shared health-tracking methods for stream subscribers."""
+
+    _last_processed_time: float
+    _messages_processed: int
+    _queue: asyncio.Queue
+    _running: bool
+
+    def health_info(self) -> SubscriberHealthInfo:
+        """Return a snapshot of subscriber health metrics."""
+        return build_subscriber_health_info(
+            self._last_processed_time,
+            self._messages_processed,
+            self._queue,
+            self._running,
+        )
+
+    def record_processed(self) -> None:
+        """Record that a message was successfully processed."""
+        self._last_processed_time = time.monotonic()
+        self._messages_processed += 1
+
+
+class RedisStreamSubscriber(_SubscriberHealthMixin):
     """Generic Redis Streams subscriber with consumer group support.
 
     Uses an internal asyncio.Queue to decouple stream reading from
@@ -101,21 +140,6 @@ class RedisStreamSubscriber:
     def consumer_tasks(self) -> list[asyncio.Task[None]]:
         """Expose consumer tasks for health monitoring."""
         return self._consumer_tasks
-
-    def health_info(self) -> SubscriberHealthInfo:
-        """Return a snapshot of subscriber health metrics."""
-        return SubscriberHealthInfo(
-            last_processed_time=self._last_processed_time,
-            messages_processed=self._messages_processed,
-            queue_size=self._queue.qsize(),
-            queue_maxsize=self._queue.maxsize,
-            running=self._running,
-        )
-
-    def record_processed(self) -> None:
-        """Record that a message was successfully processed."""
-        self._last_processed_time = time.monotonic()
-        self._messages_processed += 1
 
     async def start(self) -> None:
         """Start the stream subscriber."""

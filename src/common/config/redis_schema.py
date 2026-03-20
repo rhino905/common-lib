@@ -57,6 +57,12 @@ class RedisSchemaConfig:
     # CFB namespaces
     cfb_price_prefix: str
 
+    # Poly namespaces
+    poly_market_prefix: str
+
+    # PolyUS namespaces
+    polyus_market_prefix: str
+
     _instance: ClassVar[RedisSchemaConfig | None] = None
 
     @classmethod
@@ -73,6 +79,8 @@ class RedisSchemaConfig:
         pdf = _require_section(raw, "pdf")
         monitoring = _require_section(raw, "monitoring")
         cfb = _require_section(raw, "cfb")
+        poly = _require_section(raw, "poly")
+        polyus = _require_section(raw, "polyus")
 
         cls._instance = cls(
             deribit_market_prefix=_require_string(deribit, "market_prefix", "deribit"),
@@ -98,8 +106,24 @@ class RedisSchemaConfig:
             monitoring_history_prefix=_require_string(monitoring, "history_prefix", "monitoring"),
             monitoring_monitor_jobs_prefix=_require_string(monitoring, "monitor_jobs_prefix", "monitoring"),
             cfb_price_prefix=_require_string(cfb, "price_prefix", "cfb"),
+            poly_market_prefix=_require_string(poly, "market_prefix", "poly"),
+            polyus_market_prefix=_require_string(polyus, "market_prefix", "polyus"),
         )
         return cls._instance
+
+
+def build_market_key(ticker: str, source_exchange: str) -> str:
+    """Build the Redis key for a market given its ticker and source exchange.
+
+    Dispatches to exchange-specific key builders.
+    """
+    if source_exchange == "poly":
+        return MarketKeys.poly_market(ticker)
+    if source_exchange == "polyus":
+        return MarketKeys.polyus_market(ticker)
+    from common.redis_schema import build_kalshi_market_key
+
+    return build_kalshi_market_key(ticker)
 
 
 class MarketKeys:
@@ -116,6 +140,18 @@ class MarketKeys:
         """Build key for Kalshi weather market data."""
         schema = RedisSchemaConfig.load()
         return f"{schema.kalshi_weather_prefix}:{ticker}"
+
+    @staticmethod
+    def poly_market(condition_id: str) -> str:
+        """Build key for Poly Global market data."""
+        schema = RedisSchemaConfig.load()
+        return f"{schema.poly_market_prefix}:{condition_id}"
+
+    @staticmethod
+    def polyus_market(slug: str) -> str:
+        """Build key for Poly US market data."""
+        schema = RedisSchemaConfig.load()
+        return f"{schema.polyus_market_prefix}:{slug}"
 
     @staticmethod
     def deribit_option(currency: str, expiry: str, strike: int, option_type: str) -> str:

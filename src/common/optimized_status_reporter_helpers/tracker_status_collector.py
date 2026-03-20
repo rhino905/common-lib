@@ -96,6 +96,14 @@ class TrackerStatusCollector:
                 tracker_enabled,
                 tracker_status,
             )
+        else:
+            running = tracker_running is True
+            summary = pick_if(
+                running,
+                lambda: SummaryBuilder.build_running_summary(tracker_enabled, None),
+                lambda: SummaryBuilder.build_stopped_summary(tracker_enabled),
+            )
+            SummaryBuilder.update_status_dict(tracker_status, running, None, summary)
 
         return tracker_status
 

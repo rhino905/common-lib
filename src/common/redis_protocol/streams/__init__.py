@@ -24,8 +24,15 @@ from .constants import (
 from .consumer_group import claim_pending_entries, ensure_consumer_group, reset_group_position
 from .hybrid_runner import HybridConfig, run_hybrid_mode
 from .message_decoder import decode_stream_response
+from .multi_stream_subscriber import MultiStreamConfig, MultiStreamSubscriber
 from .publisher import stream_publish
-from .subscriber import MessageHandler, RedisStreamSubscriber, StreamConfig, SubscriberHealthInfo
+from .subscriber import (
+    MessageHandler,
+    RedisStreamSubscriber,
+    StreamConfig,
+    SubscriberHealthInfo,
+    build_subscriber_health_info,
+)
 
 __all__ = [
     "ALGO_EVENT_STREAM_PREFIX",
@@ -37,6 +44,8 @@ __all__ = [
     "HybridConfig",
     "MONITOR_CONSUMER_GROUP",
     "MessageHandler",
+    "MultiStreamConfig",
+    "MultiStreamSubscriber",
     "PDF_CONSUMER_GROUP",
     "PENDING_CLAIM_IDLE_MS",
     "POLY_MARKET_STREAM",
@@ -51,6 +60,7 @@ __all__ = [
     "StreamConfig",
     "SubscriberHealthInfo",
     "TRACKER_CONSUMER_GROUP",
+    "build_subscriber_health_info",
     "algo_event_stream",
     "claim_pending_entries",
     "decode_stream_response",
