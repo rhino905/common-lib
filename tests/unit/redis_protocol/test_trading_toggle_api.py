@@ -36,20 +36,29 @@ class TestAlgoKey:
     """Tests for _algo_key helper."""
 
     def test_builds_correct_key(self):
-        assert _algo_key("peak", "paper") == "config:trading:algo:peak:paper"
+        assert _algo_key("peak", "paper") == "config:trading:algo:peak:paper:kalshi"
 
     def test_builds_live_key(self):
-        assert _algo_key("edge", "live") == "config:trading:algo:edge:live"
+        assert _algo_key("edge", "live") == "config:trading:algo:edge:live:kalshi"
+
+    def test_builds_key_with_exchange(self):
+        assert _algo_key("peak", "paper", "poly_global") == "config:trading:algo:peak:paper:poly_global"
 
 
 class TestParseBool:
     """Tests for _parse_bool helper."""
 
-    def test_none_paper_defaults_true(self):
+    def test_none_paper_kalshi_defaults_true(self):
         assert _parse_bool(None, "paper") is True
 
     def test_none_live_defaults_false(self):
         assert _parse_bool(None, "live") is False
+
+    def test_none_paper_poly_defaults_false(self):
+        assert _parse_bool(None, "paper", "poly_global") is False
+
+    def test_none_paper_polyus_defaults_false(self):
+        assert _parse_bool(None, "paper", "poly_us") is False
 
     def test_bytes_true(self):
         assert _parse_bool(b"true", "live") is True
@@ -83,7 +92,7 @@ class TestIsAlgoTradingEnabled:
         result = await is_algo_trading_enabled(mock_redis, "peak", "paper")
 
         assert result is True
-        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper")
+        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper:kalshi")
 
     @pytest.mark.asyncio
     async def test_returns_default_when_key_missing_live(self, mock_redis):
@@ -124,14 +133,14 @@ class TestSetAlgoTradingEnabled:
     async def test_set_enabled_true(self, _mock_persist, mock_redis):
         await set_algo_trading_enabled(mock_redis, "peak", "live", True)
 
-        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live", "true")
+        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live:kalshi", "true")
 
     @pytest.mark.asyncio
     @patch("common.redis_protocol.trading_toggle_api._persist_config")
     async def test_set_enabled_false(self, _mock_persist, mock_redis):
         await set_algo_trading_enabled(mock_redis, "edge", "paper", False)
 
-        mock_redis.set.assert_called_once_with("config:trading:algo:edge:paper", "false")
+        mock_redis.set.assert_called_once_with("config:trading:algo:edge:paper:kalshi", "false")
 
 
 class TestToggleAlgoTrading:
@@ -152,7 +161,7 @@ class TestToggleAlgoTrading:
         result = await toggle_algo_trading(mock_redis, "peak", "live")
 
         assert result is True
-        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live", "true")
+        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live:kalshi", "true")
 
     @pytest.mark.asyncio
     @patch("common.redis_protocol.trading_toggle_api._persist_config")
@@ -221,8 +230,8 @@ class TestSetAllAlgoTradingEnabled:
         await set_all_algo_trading_enabled(redis, ["peak", "edge"], "live", False)
 
         expected_calls = [
-            (("config:trading:algo:peak:live", "false"),),
-            (("config:trading:algo:edge:live", "false"),),
+            (("config:trading:algo:peak:live:kalshi", "false"),),
+            (("config:trading:algo:edge:live:kalshi", "false"),),
         ]
         assert pipe.set.call_count == 2
         for call, expected in zip(pipe.set.call_args_list, expected_calls):
@@ -250,33 +259,53 @@ class TestInitializeAlgoTradingDefaults:
         assert len(setnx_calls) == expected_count
 
         # peak paper: enabled, sample_rate, max_contracts
-        assert setnx_calls[0].args == ("config:trading:algo:peak:paper", "true")
-        assert setnx_calls[1].args == ("config:trading:algo:peak:paper:sample_rate", "100")
-        assert setnx_calls[2].args == ("config:trading:algo:peak:paper:max_contracts", "1")
+        assert setnx_calls[0].args == ("config:trading:algo:peak:paper:kalshi", "true")
+        assert setnx_calls[1].args == ("config:trading:algo:peak:paper:kalshi:sample_rate", "100")
+        assert setnx_calls[2].args == ("config:trading:algo:peak:paper:kalshi:max_contracts", "1")
         # peak live
-        assert setnx_calls[3].args == ("config:trading:algo:peak:live", "false")
-        assert setnx_calls[4].args == ("config:trading:algo:peak:live:sample_rate", "100")
-        assert setnx_calls[5].args == ("config:trading:algo:peak:live:max_contracts", "1")
+        assert setnx_calls[3].args == ("config:trading:algo:peak:live:kalshi", "false")
+        assert setnx_calls[4].args == ("config:trading:algo:peak:live:kalshi:sample_rate", "100")
+        assert setnx_calls[5].args == ("config:trading:algo:peak:live:kalshi:max_contracts", "1")
         # edge paper
-        assert setnx_calls[6].args == ("config:trading:algo:edge:paper", "true")
-        assert setnx_calls[7].args == ("config:trading:algo:edge:paper:sample_rate", "100")
-        assert setnx_calls[8].args == ("config:trading:algo:edge:paper:max_contracts", "1")
+        assert setnx_calls[6].args == ("config:trading:algo:edge:paper:kalshi", "true")
+        assert setnx_calls[7].args == ("config:trading:algo:edge:paper:kalshi:sample_rate", "100")
+        assert setnx_calls[8].args == ("config:trading:algo:edge:paper:kalshi:max_contracts", "1")
         # edge live
-        assert setnx_calls[9].args == ("config:trading:algo:edge:live", "false")
-        assert setnx_calls[10].args == ("config:trading:algo:edge:live:sample_rate", "100")
-        assert setnx_calls[11].args == ("config:trading:algo:edge:live:max_contracts", "1")
+        assert setnx_calls[9].args == ("config:trading:algo:edge:live:kalshi", "false")
+        assert setnx_calls[10].args == ("config:trading:algo:edge:live:kalshi:sample_rate", "100")
+        assert setnx_calls[11].args == ("config:trading:algo:edge:live:kalshi:max_contracts", "1")
+
+    @pytest.mark.asyncio
+    async def test_poly_exchange_defaults_all_off(self):
+        redis = MagicMock()
+        pipe = MagicMock()
+        pipe.setnx = MagicMock()
+        pipe.execute = AsyncMock(return_value=[True] * 6)
+        redis.pipeline = MagicMock(return_value=pipe)
+
+        await initialize_algo_trading_defaults(redis, ["peak"], "poly_global")
+
+        setnx_calls = pipe.setnx.call_args_list
+        # peak paper poly_global: OFF (not kalshi)
+        assert setnx_calls[0].args == ("config:trading:algo:peak:paper:poly_global", "false")
+        # peak live poly_global: OFF
+        assert setnx_calls[3].args == ("config:trading:algo:peak:live:poly_global", "false")
 
 
 class TestAlgoConfigKey:
     """Tests for _algo_config_key helper."""
 
     def test_builds_sample_rate_key(self):
-        result = _algo_config_key("peak", "paper", "sample_rate")
-        assert result == "config:trading:algo:peak:paper:sample_rate"
+        result = _algo_config_key("peak", "paper", "kalshi", "sample_rate")
+        assert result == "config:trading:algo:peak:paper:kalshi:sample_rate"
 
     def test_builds_max_contracts_key(self):
-        result = _algo_config_key("edge", "live", "max_contracts")
-        assert result == "config:trading:algo:edge:live:max_contracts"
+        result = _algo_config_key("edge", "live", "kalshi", "max_contracts")
+        assert result == "config:trading:algo:edge:live:kalshi:max_contracts"
+
+    def test_builds_key_with_poly_exchange(self):
+        result = _algo_config_key("peak", "paper", "poly_global", "sample_rate")
+        assert result == "config:trading:algo:peak:paper:poly_global:sample_rate"
 
 
 class TestDateStr:
@@ -351,7 +380,7 @@ class TestGetAlgoSampleRate:
         result = await get_algo_sample_rate(mock_redis, "peak", "paper")
 
         assert result == 50
-        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper:sample_rate")
+        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper:kalshi:sample_rate")
 
     @pytest.mark.asyncio
     async def test_returns_value_from_redis_string(self, mock_redis):
@@ -384,7 +413,7 @@ class TestSetAlgoSampleRate:
     async def test_sets_sample_rate_value(self, _mock_persist, mock_redis):
         await set_algo_sample_rate(mock_redis, "peak", "paper", 50)
 
-        mock_redis.set.assert_called_once_with("config:trading:algo:peak:paper:sample_rate", "50")
+        mock_redis.set.assert_called_once_with("config:trading:algo:peak:paper:kalshi:sample_rate", "50")
 
     @pytest.mark.asyncio
     async def test_rejects_zero(self, mock_redis):
@@ -417,7 +446,7 @@ class TestGetAlgoMaxContracts:
         result = await get_algo_max_contracts(mock_redis, "peak", "paper")
 
         assert result == 5
-        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper:max_contracts")
+        mock_redis.get.assert_called_once_with("config:trading:algo:peak:paper:kalshi:max_contracts")
 
     @pytest.mark.asyncio
     async def test_returns_value_from_redis_string(self, mock_redis):
@@ -450,7 +479,7 @@ class TestSetAlgoMaxContracts:
     async def test_sets_max_contracts_value(self, _mock_persist, mock_redis):
         await set_algo_max_contracts(mock_redis, "peak", "live", 5)
 
-        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live:max_contracts", "5")
+        mock_redis.set.assert_called_once_with("config:trading:algo:peak:live:kalshi:max_contracts", "5")
 
     @pytest.mark.asyncio
     async def test_rejects_zero(self, mock_redis):
@@ -552,9 +581,9 @@ class TestGetAllAlgoTradingConfig:
         await get_all_algo_trading_config(redis, ["peak"], "paper")
 
         assert pipe.get.call_count == 3
-        pipe.get.assert_any_call("config:trading:algo:peak:paper")
-        pipe.get.assert_any_call("config:trading:algo:peak:paper:sample_rate")
-        pipe.get.assert_any_call("config:trading:algo:peak:paper:max_contracts")
+        pipe.get.assert_any_call("config:trading:algo:peak:paper:kalshi")
+        pipe.get.assert_any_call("config:trading:algo:peak:paper:kalshi:sample_rate")
+        pipe.get.assert_any_call("config:trading:algo:peak:paper:kalshi:max_contracts")
 
     @pytest.mark.asyncio
     async def test_empty_algos_list(self):
@@ -657,10 +686,10 @@ class TestDeleteOldCooldownKeys:
 
         assert result == 4
         redis.delete.assert_called_once_with(
-            "config:trading:algo:peak:paper:cooldown_minutes",
-            "config:trading:algo:peak:live:cooldown_minutes",
-            "config:trading:algo:edge:paper:cooldown_minutes",
-            "config:trading:algo:edge:live:cooldown_minutes",
+            "config:trading:algo:peak:paper:kalshi:cooldown_minutes",
+            "config:trading:algo:peak:live:kalshi:cooldown_minutes",
+            "config:trading:algo:edge:paper:kalshi:cooldown_minutes",
+            "config:trading:algo:edge:live:kalshi:cooldown_minutes",
         )
 
     @pytest.mark.asyncio

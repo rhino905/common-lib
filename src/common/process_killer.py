@@ -99,7 +99,6 @@ SERVICE_PROCESS_PATTERNS = {
     "crossarb": ["-m crossarb", "-m src.crossarb"],
     "edge": ["-m edge", "-m src.edge"],
     "peak": ["-m peak", "-m src.peak"],
-    "claude_runner": ["-m claude_runner", "-m src.claude_runner"],
 }
 
 

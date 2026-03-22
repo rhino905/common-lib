@@ -18,11 +18,14 @@ from ..constants import MAX_PRICE_CENTS, MIN_PRICE_CENTS
 from ..data_models.trade_record import TradeRecord, TradeSide
 from ..data_models.trading import OrderRequest, OrderResponse, OrderSide
 from ..redis_protocol.trade_store import TradeStore
+from ..redis_protocol.typing import ensure_awaitable
 from ..time_utils import get_current_utc
 from ..trading_exceptions_operational import KalshiTradeNotificationError, KalshiTradePersistenceError
 from .polling import PollingOutcome
 
 logger = logging.getLogger(__name__)
+
+_FILL_ALGO_MAP_KEY = "live:order_algo_map"
 
 
 class NotifierProtocol(Protocol):
@@ -86,6 +89,7 @@ async def _finalize(
         trade_timestamp=get_current_utc(),
     )
     await _store_trade(trade_store, trade_record, ticker, order_id, outcome, self._operation_name)
+    await _store_fill_algo_mapping(trade_store, order_id, trade_record.trade_rule)
     notifier = self._notifier_supplier()
     if notifier is None:
         return
@@ -154,6 +158,16 @@ async def _store_trade(
             ticker=ticker,
             operation_name=operation_name,
         ) from exc
+
+
+async def _store_fill_algo_mapping(trade_store: TradeStore, order_id: str, algo: str) -> None:
+    """Store order_id → algo mapping so fill enrichment can stamp algo on trades."""
+    if not algo:
+        return
+    redis_client = trade_store.redis
+    if redis_client is None:
+        return
+    await ensure_awaitable(redis_client.hset(_FILL_ALGO_MAP_KEY, order_id, algo))
 
 
 async def _send_notification(

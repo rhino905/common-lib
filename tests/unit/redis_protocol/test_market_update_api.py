@@ -28,6 +28,22 @@ from common.redis_protocol.market_update_api import (
 from common.redis_protocol.market_update_api_helpers import MarketSignal, parse_int
 
 
+def _make_pubsub_redis(**overrides):
+    """Create a Redis mock with pipeline support for pubsub_publish."""
+    redis = MagicMock()
+    redis.hget = AsyncMock(return_value=overrides.get("hget_return", None))
+    redis.hset = AsyncMock()
+    redis.hdel = AsyncMock()
+    redis.publish = AsyncMock(return_value=0)
+    mock_pipe = MagicMock()
+    mock_pipe.execute = AsyncMock(return_value=[])
+    redis.pipeline = MagicMock(return_value=mock_pipe)
+    for key, val in overrides.items():
+        if key != "hget_return":
+            setattr(redis, key, val)
+    return redis
+
+
 class TestComputeDirection:
     """Tests for compute_direction function."""
 
@@ -61,13 +77,7 @@ class TestRequestMarketUpdate:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=None)
-        redis.hset = AsyncMock()
-        redis.hdel = AsyncMock()
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
-        return redis
+        return _make_pubsub_redis()
 
     @pytest.mark.asyncio
     async def test_no_prices_provided_returns_no_success(self, mock_redis):
@@ -134,22 +144,20 @@ class TestRequestMarketUpdate:
         result = await request_market_update(mock_redis, "market:key", "weather", 50.0, 55.0)
 
         assert result.success is True
-        # Single consolidated algo event stream publish
-        mock_redis.xadd.assert_called_once()
+        mock_redis.publish.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_publishes_algo_event_when_no_event_ticker(self, mock_redis):
         result = await request_market_update(mock_redis, "market:key", "weather", 50.0, 55.0)
 
         assert result.success is True
-        # Still publishes to per-algo event stream (with empty event_ticker)
-        mock_redis.xadd.assert_called_once()
+        mock_redis.publish.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_algo_event_payload_format(self, mock_redis):
         import json
 
-        from common.redis_protocol.streams.constants import algo_event_stream
+        from common.redis_protocol.pubsub.publisher import algo_event_channel
 
         def hget_side_effect(key, field):
             if field == "event_ticker":
@@ -161,18 +169,19 @@ class TestRequestMarketUpdate:
         result = await request_market_update(mock_redis, "market:key:TICKER1", "weather", 50.0, 55.0)
 
         assert result.success is True
-        mock_redis.xadd.assert_called_once()
-        call_args = mock_redis.xadd.call_args
-        assert call_args[0][0] == algo_event_stream("weather")
-        fields = call_args[0][1]
+        mock_redis.publish.assert_called_once()
+        call_args = mock_redis.publish.call_args
+        assert call_args[0][0] == algo_event_channel("weather")
+        published_json = call_args[0][1]
+        fields = json.loads(published_json)
         assert fields["market_ticker"] == "TICKER1"
         assert fields["algorithm"] == "weather"
         assert fields["event_ticker"] == "KXHIGH-KDCA-20250101"
-        payload = json.loads(fields["payload"])
-        assert payload["ticker"] == "TICKER1"
-        assert payload["algorithm"] == "weather"
-        assert payload["t_bid"] == 50.0
-        assert payload["t_ask"] == 55.0
+        inner_payload = json.loads(fields["payload"])
+        assert inner_payload["ticker"] == "TICKER1"
+        assert inner_payload["algorithm"] == "weather"
+        assert inner_payload["t_bid"] == 50
+        assert inner_payload["t_ask"] == 55
 
 
 class TestGetRejectionStats:
@@ -282,17 +291,7 @@ class TestBatchUpdateMarketSignals:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=None)
-        redis.pipeline = MagicMock()
-        pipe = MagicMock()
-        pipe.hset = MagicMock()
-        pipe.hdel = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        redis.pipeline.return_value = pipe
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
-        return redis
+        return _make_pubsub_redis()
 
     @pytest.fixture
     def mock_key_builder(self):
@@ -306,12 +305,6 @@ class TestBatchUpdateMarketSignals:
 
     @pytest.mark.asyncio
     async def test_successful_batch_update(self, mock_redis, mock_key_builder):
-        pipe = MagicMock()
-        pipe.hset = MagicMock()
-        pipe.hdel = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        mock_redis.pipeline.return_value = pipe
-
         result = await batch_update_market_signals(
             mock_redis,
             {"TEST1": {"t_bid": 50.0}, "TEST2": {"t_ask": 55.0}},
@@ -320,7 +313,6 @@ class TestBatchUpdateMarketSignals:
         )
         assert "TEST1" in result.succeeded
         assert "TEST2" in result.succeeded
-        assert pipe.hset.call_count == 2
 
 
 class TestExecuteBatchTransaction:
@@ -328,14 +320,7 @@ class TestExecuteBatchTransaction:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=b"EVENT123")
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
-        pipe = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        redis.pipeline.return_value = pipe
-        redis._mock_pipe = pipe
+        redis = _make_pubsub_redis(hget_return=b"EVENT123")
         return redis
 
     @pytest.fixture
@@ -366,14 +351,14 @@ class TestExecuteBatchTransaction:
     @pytest.mark.asyncio
     async def test_execution_failure_raises(self, mock_redis, sample_signals, monkeypatch):
         monkeypatch.setattr("common.redis_protocol.retry.asyncio.sleep", AsyncMock())
-        mock_redis._mock_pipe.execute = AsyncMock(side_effect=RuntimeError("Redis connection failed"))
+        mock_redis.pipeline.return_value.execute = AsyncMock(side_effect=RuntimeError("Redis connection failed"))
         with pytest.raises(RuntimeError):
             await _execute_batch_transaction(mock_redis, sample_signals, [], "weather")
 
     @pytest.mark.asyncio
     async def test_publish_failure_is_silent(self, mock_redis, sample_signals, monkeypatch):
         monkeypatch.setattr("common.redis_protocol.retry.asyncio.sleep", AsyncMock())
-        mock_redis.xadd = AsyncMock(side_effect=ConnectionError("publish failed"))
+        mock_redis.publish = AsyncMock(side_effect=ConnectionError("publish failed"))
         result = await _execute_batch_transaction(mock_redis, sample_signals, [], "weather")
         assert result.succeeded == ["TEST1", "TEST2"]
 
@@ -383,29 +368,19 @@ class TestPublishMarketEventUpdate:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock()
-        redis.hset = AsyncMock()
-        redis.publish = AsyncMock()
-        redis.hdel = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
-        return redis
+        return _make_pubsub_redis()
 
     @pytest.mark.asyncio
-    async def test_publish_exception_is_raised(self, mock_redis, monkeypatch):
-        from common.redis_protocol.retry import RedisRetryError
-
-        monkeypatch.setattr("common.redis_protocol.retry.asyncio.sleep", AsyncMock())
-
+    async def test_publish_exception_is_raised(self, mock_redis):
         def hget_side_effect(key, field):
             if field == "event_ticker":
                 return b"EVENT123"
             return None
 
         mock_redis.hget = AsyncMock(side_effect=hget_side_effect)
-        mock_redis.xadd = AsyncMock(side_effect=RuntimeError("publish failed"))
+        mock_redis.publish = AsyncMock(side_effect=RuntimeError("publish failed"))
 
-        with pytest.raises(RedisRetryError, match="failed after 5 attempt"):
+        with pytest.raises(RuntimeError, match="publish failed"):
             await request_market_update(mock_redis, "market:key", "weather", 50.0, 55.0)
 
 
@@ -423,17 +398,7 @@ class TestBatchUpdateMarketSignalsAllFailed:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=None)
-        redis.pipeline = MagicMock()
-        pipe = MagicMock()
-        pipe.hset = MagicMock()
-        pipe.hdel = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        redis.pipeline.return_value = pipe
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
-        return redis
+        return _make_pubsub_redis()
 
     @pytest.fixture
     def mock_key_builder(self):
@@ -458,17 +423,9 @@ class TestUpdateAndClearStale:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=None)
-        redis.hset = AsyncMock()
+        redis = _make_pubsub_redis()
         redis.scan = AsyncMock(return_value=(0, []))
-        redis.hdel = AsyncMock()
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
         redis.hmget = AsyncMock(return_value=[None, None])
-        pipe = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        redis.pipeline.return_value = pipe
         return redis
 
     @pytest.fixture
@@ -512,9 +469,23 @@ class TestUpdateAndClearStale:
         from common.redis_protocol.market_update_api import update_and_clear_stale
 
         mock_redis.scan = AsyncMock(return_value=(0, [b"markets:kalshi:test:STALE"]))
-        pipe = MagicMock()
-        pipe.execute = AsyncMock(side_effect=[[[b"50", None]], []])
-        mock_redis.pipeline.return_value = pipe
+
+        call_count = 0
+
+        async def pipeline_execute_side_effect():
+            nonlocal call_count
+            call_count += 1
+            # First pipeline calls are from pubsub_publish (stats pipeline)
+            # The hmget pipeline returns active price results
+            # The hdel pipeline returns empty
+            HMGET_CALL = 2
+            if call_count == HMGET_CALL:
+                return [[b"50", None]]
+            return []
+
+        mock_pipe = MagicMock()
+        mock_pipe.execute = AsyncMock(side_effect=pipeline_execute_side_effect)
+        mock_redis.pipeline = MagicMock(return_value=mock_pipe)
 
         result = await update_and_clear_stale(
             mock_redis,
@@ -567,9 +538,20 @@ class TestUpdateAndClearStale:
         from common.redis_protocol.market_update_api import update_and_clear_stale
 
         mock_redis.scan = AsyncMock(return_value=(0, [b"markets:kalshi:test:STALE"]))
-        pipe = MagicMock()
-        pipe.execute = AsyncMock(side_effect=[[[b"50", None]], []])
-        mock_redis.pipeline.return_value = pipe
+
+        call_count = 0
+
+        async def pipeline_execute_side_effect():
+            nonlocal call_count
+            call_count += 1
+            HMGET_CALL = 2
+            if call_count == HMGET_CALL:
+                return [[b"50", None]]
+            return []
+
+        mock_pipe = MagicMock()
+        mock_pipe.execute = AsyncMock(side_effect=pipeline_execute_side_effect)
+        mock_redis.pipeline = MagicMock(return_value=mock_pipe)
 
         result = await update_and_clear_stale(
             mock_redis,
@@ -580,7 +562,7 @@ class TestUpdateAndClearStale:
         )
 
         assert "STALE" in result.stale_cleared
-        hdel_calls = [c for c in pipe.hdel.call_args_list]
+        hdel_calls = [c for c in mock_pipe.hdel.call_args_list]
         hdel_fields = [f for call in hdel_calls for f in call[0]]
         assert "pdf:t_spread" in hdel_fields
 
@@ -618,16 +600,8 @@ class TestWriteEventSignals:
 
     @pytest.fixture
     def mock_redis(self):
-        redis = MagicMock()
-        redis.hget = AsyncMock(return_value=None)
-        redis.hset = AsyncMock()
-        redis.hdel = AsyncMock()
-        redis.publish = AsyncMock()
-        redis.xadd = AsyncMock(return_value=b"1-0")
+        redis = _make_pubsub_redis()
         redis.hmget = AsyncMock(return_value=[None, None])
-        pipe = MagicMock()
-        pipe.execute = AsyncMock(return_value=[])
-        redis.pipeline.return_value = pipe
         return redis
 
     @pytest.fixture

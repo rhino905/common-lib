@@ -1,7 +1,6 @@
 {
   "algos": [
     "baseline",
-    "claude",
     "crossarb",
     "dutch",
     "edge",

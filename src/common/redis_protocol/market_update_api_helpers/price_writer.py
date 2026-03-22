@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Dict, Optional
 
 from common.constants import VALID_ALGO_NAMES
 
+from ..pubsub import algo_event_channel, pubsub_publish
 from ..retry import with_redis_retry
-from ..streams import algo_event_stream, stream_publish
 from ..typing import ensure_awaitable
 from .ownership_helpers import algo_field
 
@@ -219,10 +219,7 @@ async def _publish_algo_event(
     if prices.one_shot:
         payload_dict["one_shot"] = True
     fields["payload"] = json.dumps(payload_dict)
-    await with_redis_retry(
-        lambda: stream_publish(redis, algo_event_stream(algo), fields),
-        context=f"stream_publish_algo_event:{ticker}",
-    )
+    await pubsub_publish(redis, algo_event_channel(algo), fields)
     logger.debug("Published algo event for %s (%s)", ticker, algo)
 
 

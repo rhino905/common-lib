@@ -63,6 +63,7 @@ def _build_order_response(**overrides) -> OrderResponse:
 class DummyTradeStore:
     def __init__(self):
         self.records = []
+        self.redis = None
 
     async def store_trade(self, record):
         self.records.append(record)

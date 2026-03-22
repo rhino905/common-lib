@@ -5,7 +5,9 @@ from common.constants import VALID_ALGO_NAMES
 
 _streams_config = load_config("streams_config.json", package="common")
 
-# Stream names — split topology
+# Stream names — only low-volume streams remain on Redis Streams
+# Hot-path channels (exchange events, algo events, poly/deribit market updates)
+# have been migrated to pub/sub — see redis_protocol.pubsub.constants.
 EXCHANGE_EVENT_STREAM = "stream:exchange_events"
 ALGO_EVENT_STREAM_PREFIX = "stream:algo_event"
 CLOSE_POSITIONS_STREAM = "stream:close_positions"
@@ -21,11 +23,10 @@ def algo_event_stream(algo: str) -> str:
 
 ALL_ALGO_EVENT_STREAMS: tuple[str, ...] = tuple(algo_event_stream(a) for a in sorted(VALID_ALGO_NAMES))
 
-# Consumer groups
+# Consumer groups — only groups still using streams
 TRACKER_CONSUMER_GROUP = "tracker"
 MONITOR_CONSUMER_GROUP = "monitor"
 SIGNALS_BASELINE_CONSUMER_GROUP = "signals-baseline"
-SIGNALS_CLAUDE_CONSUMER_GROUP = "signals-claude"
 SIGNALS_PEAK_CONSUMER_GROUP = "signals-peak"
 SIGNALS_EDGE_CONSUMER_GROUP = "signals-edge"
 SIGNALS_STRUCTURE_CONSUMER_GROUP = "signals-structure"
@@ -54,7 +55,6 @@ __all__ = [
     "POLY_MARKET_STREAM",
     "SERVICE_EVENTS_STREAM",
     "SIGNALS_BASELINE_CONSUMER_GROUP",
-    "SIGNALS_CLAUDE_CONSUMER_GROUP",
     "SIGNALS_EDGE_CONSUMER_GROUP",
     "SIGNALS_PEAK_CONSUMER_GROUP",
     "SIGNALS_STRUCTURE_CONSUMER_GROUP",

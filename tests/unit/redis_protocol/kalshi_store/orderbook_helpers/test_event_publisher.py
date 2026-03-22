@@ -16,7 +16,10 @@ class TestPublishMarketEvent:
     def mock_redis(self):
         redis = MagicMock()
         redis.hget = AsyncMock(return_value=b"KXHIGH-25DEC28")
-        redis.xadd = AsyncMock(return_value=b"1-0")
+        redis.publish = AsyncMock(return_value=1)
+        mock_pipe = MagicMock()
+        mock_pipe.execute = AsyncMock(return_value=[1, True, True])
+        redis.pipeline = MagicMock(return_value=mock_pipe)
         return redis
 
     @pytest.mark.asyncio
@@ -24,7 +27,7 @@ class TestPublishMarketEvent:
         result = await publish_market_event(mock_redis, "market:key", "KXHIGH-25DEC28-B45", "2025-01-01T00:00:00Z")
 
         assert result is True
-        mock_redis.xadd.assert_called_once()
+        mock_redis.publish.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_publishes_every_call(self, mock_redis):
@@ -33,7 +36,7 @@ class TestPublishMarketEvent:
 
         assert first is True
         assert second is True
-        assert mock_redis.xadd.call_count == 2
+        assert mock_redis.publish.call_count == 2
 
     @pytest.mark.asyncio
     async def test_skips_publish_when_no_event_ticker(self, mock_redis):
@@ -42,7 +45,7 @@ class TestPublishMarketEvent:
         result = await publish_market_event(mock_redis, "market:key", "TICKER", "2025-01-01T00:00:00Z")
 
         assert result is False
-        mock_redis.xadd.assert_not_called()
+        mock_redis.publish.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_handles_string_event_ticker(self, mock_redis):
@@ -51,7 +54,7 @@ class TestPublishMarketEvent:
         result = await publish_market_event(mock_redis, "market:key", "TICKER", "2025-01-01T00:00:00Z")
 
         assert result is True
-        mock_redis.xadd.assert_called_once()
+        mock_redis.publish.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_raises_on_connection_error(self, mock_redis):

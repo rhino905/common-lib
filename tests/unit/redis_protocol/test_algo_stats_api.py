@@ -253,10 +253,9 @@ class TestReadAllAlgoStats:
 
     @pytest.mark.asyncio
     async def test_read_all_algo_stats_returns_all_found(self):
-        # algos sorted: baseline, claude, crossarb, dutch, edge, pdf, peak, strike, weather
+        # algos sorted: baseline, crossarb, dutch, edge, pdf, peak, strike, weather
         pipeline_results = [
             {},  # baseline
-            {},  # claude
             {},  # crossarb
             {},  # dutch
             {},  # edge
@@ -276,7 +275,7 @@ class TestReadAllAlgoStats:
 
     @pytest.mark.asyncio
     async def test_read_all_algo_stats_skips_missing(self):
-        pipeline_results = [{}, {}, {}, {}, {}, {}, {}, {}, {}]
+        pipeline_results = [{}, {}, {}, {}, {}, {}, {}, {}]
         redis = self._make_pipeline_redis(pipeline_results)
 
         result = await read_all_algo_stats(redis)
