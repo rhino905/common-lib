@@ -34,8 +34,8 @@ from .prompts import (
 logger = logging.getLogger(__name__)
 
 _TTL_SECONDS = 604800  # 7 days
-_REDIS_PREFIX_KALSHI = "market:extracted:kalshi"
-_REDIS_PREFIX_POLY = "market:extracted:poly"
+_REDIS_PREFIX_KALSHI = "market:crossarb:kalshi"
+_REDIS_PREFIX_POLY = "market:crossarb:poly"
 _BATCH_SIZE = 10
 _CONCURRENT_REQUESTS = 5
 

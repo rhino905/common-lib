@@ -35,11 +35,11 @@ class TestConstants:
 
     def test_get_redis_key_kalshi(self) -> None:
         """Test Redis key format for Kalshi."""
-        assert get_redis_key("m1", "kalshi") == "market:extracted:kalshi:m1"
+        assert get_redis_key("m1", "kalshi") == "market:crossarb:kalshi:m1"
 
     def test_get_redis_key_poly(self) -> None:
         """Test Redis key format for Poly."""
-        assert get_redis_key("m1", "poly") == "market:extracted:poly:m1"
+        assert get_redis_key("m1", "poly") == "market:crossarb:poly:m1"
 
     def test_get_ttl(self) -> None:
         """Test TTL is 7 days."""

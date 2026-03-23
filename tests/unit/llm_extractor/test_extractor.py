@@ -27,11 +27,11 @@ class TestGetRedisKey:
 
     def test_kalshi_key_format(self) -> None:
         """Test Redis key format for Kalshi markets."""
-        assert get_redis_key("KXETHD-26JAN", "kalshi") == "market:extracted:kalshi:KXETHD-26JAN"
+        assert get_redis_key("KXETHD-26JAN", "kalshi") == "market:crossarb:kalshi:KXETHD-26JAN"
 
     def test_poly_key_format(self) -> None:
         """Test Redis key format for Poly markets."""
-        assert get_redis_key("cond-123", "poly") == "market:extracted:poly:cond-123"
+        assert get_redis_key("cond-123", "poly") == "market:crossarb:poly:cond-123"
 
 
 class TestGetTtl:
