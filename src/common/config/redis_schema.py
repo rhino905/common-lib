@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
@@ -63,6 +63,9 @@ class RedisSchemaConfig:
     # PolyUS namespaces
     polyus_market_prefix: str
 
+    # Signal pipeline exchanges (drives EventMarketIndex scan patterns and key builders)
+    signal_exchanges: tuple[str, ...]
+
     _instance: ClassVar[RedisSchemaConfig | None] = None
 
     @classmethod
@@ -72,6 +75,11 @@ class RedisSchemaConfig:
 
         with CONFIG_PATH.open("r", encoding="utf-8") as handle:
             raw = json.load(handle)
+
+        raw_exchanges = raw.get("signal_exchanges")
+        if not isinstance(raw_exchanges, list) or not raw_exchanges:
+            raise ConfigurationError("Redis schema configuration missing non-empty 'signal_exchanges' list")
+        signal_exchanges = tuple(str(e) for e in raw_exchanges)
 
         deribit = _require_section(raw, "deribit")
         kalshi = _require_section(raw, "kalshi")
@@ -108,22 +116,59 @@ class RedisSchemaConfig:
             cfb_price_prefix=_require_string(cfb, "price_prefix", "cfb"),
             poly_market_prefix=_require_string(poly, "market_prefix", "poly"),
             polyus_market_prefix=_require_string(polyus, "market_prefix", "polyus"),
+            signal_exchanges=signal_exchanges,
         )
         return cls._instance
+
+
+_EXCHANGE_MARKET_PREFIX_ATTRS: dict[str, str] = {
+    "kalshi": "kalshi_market_prefix",
+    "poly": "poly_market_prefix",
+    "polyus": "polyus_market_prefix",
+}
+
+
+def get_exchange_scan_patterns() -> list[tuple[str, str]]:
+    """Return (exchange, scan_pattern) pairs for all signal exchanges from config."""
+    schema = RedisSchemaConfig.load()
+    patterns: list[tuple[str, str]] = []
+    for exchange in schema.signal_exchanges:
+        attr = _EXCHANGE_MARKET_PREFIX_ATTRS.get(exchange)
+        if attr is None:
+            raise ConfigurationError(f"No market prefix attribute registered for exchange: {exchange}")
+        prefix = getattr(schema, attr)
+        patterns.append((exchange, f"{prefix}:*"))
+    return patterns
+
+
+_KEY_BUILDERS: dict[str, Callable[[str], str]] = {}
+
+
+def _get_key_builders() -> dict[str, Callable[[str], str]]:
+    """Lazy-init registry of exchange key builders."""
+    if not _KEY_BUILDERS:
+        from common.redis_schema import build_kalshi_market_key
+
+        _KEY_BUILDERS.update(
+            {
+                "kalshi": build_kalshi_market_key,
+                "poly": MarketKeys.poly_market,
+                "polyus": MarketKeys.polyus_market,
+            }
+        )
+    return _KEY_BUILDERS
 
 
 def build_market_key(ticker: str, source_exchange: str) -> str:
     """Build the Redis key for a market given its ticker and source exchange.
 
-    Dispatches to exchange-specific key builders.
+    Raises ValueError if the exchange has no registered key builder.
     """
-    if source_exchange == "poly":
-        return MarketKeys.poly_market(ticker)
-    if source_exchange == "polyus":
-        return MarketKeys.polyus_market(ticker)
-    from common.redis_schema import build_kalshi_market_key
-
-    return build_kalshi_market_key(ticker)
+    builders = _get_key_builders()
+    builder = builders.get(source_exchange)
+    if builder is None:
+        raise ValueError(f"No key builder registered for exchange: {source_exchange}")
+    return builder(ticker)
 
 
 class MarketKeys:

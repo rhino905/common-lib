@@ -585,6 +585,7 @@ def stub_schema_config(monkeypatch):
         cfb_price_prefix="prices:cfb",
         poly_market_prefix="markets:poly",
         polyus_market_prefix="markets:polyus",
+        signal_exchanges=("kalshi", "poly", "polyus"),
     )
 
     # Mock the class variable and the load method
@@ -626,6 +627,7 @@ def schema_config_factory(monkeypatch):
             "cfb_price_prefix": "prices:cfb",
             "poly_market_prefix": "markets:poly",
             "polyus_market_prefix": "markets:polyus",
+            "signal_exchanges": ("kalshi", "poly", "polyus"),
         }
         merged = {**defaults, **kwargs}
         config = RedisSchemaConfig(**merged)

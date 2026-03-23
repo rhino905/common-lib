@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from common.config.redis_schema import RedisSchemaConfig, build_market_key
+from common.config.redis_schema import build_market_key, get_exchange_scan_patterns
 from common.redis_schema import build_kalshi_market_key
 
 logger = logging.getLogger(__name__)
@@ -53,20 +53,10 @@ def _filter_market_keys(keys: list) -> list[str]:
     return result
 
 
-def _scan_patterns() -> list[tuple[str, str]]:
-    """Return (exchange, pattern) pairs for all supported exchanges."""
-    schema = RedisSchemaConfig.load()
-    return [
-        ("kalshi", f"{schema.kalshi_market_prefix}:*"),
-        ("poly", f"{schema.poly_market_prefix}:*"),
-        ("polyus", f"{schema.polyus_market_prefix}:*"),
-    ]
-
-
 async def _count_market_keys(redis: Any) -> int:
     """SCAN-count Redis keys across all exchange patterns."""
     count = 0
-    for _exchange, pattern in _scan_patterns():
+    for _exchange, pattern in get_exchange_scan_patterns():
         cursor = 0
         while True:
             cursor, keys = await redis.scan(cursor=cursor, match=pattern, count=500)
@@ -149,28 +139,25 @@ class EventMarketIndex:
             self._register(event_ticker, market_ticker)
             self._market_cache[market_ticker] = market
 
-        poly_count = 0
+        kalshi_count = len(self._market_cache)
+        additional_count = 0
         if redis is not None:
-            schema = RedisSchemaConfig.load()
-            poly_count += await _load_exchange_markets(
-                redis,
-                f"{schema.poly_market_prefix}:*",
-                self._register,
-                self._market_cache,
-            )
-            poly_count += await _load_exchange_markets(
-                redis,
-                f"{schema.polyus_market_prefix}:*",
-                self._register,
-                self._market_cache,
-            )
+            for exchange, pattern in get_exchange_scan_patterns():
+                if exchange == "kalshi":
+                    continue  # already loaded from store
+                additional_count += await _load_exchange_markets(
+                    redis,
+                    pattern,
+                    self._register,
+                    self._market_cache,
+                )
 
         logger.info(
-            "EventMarketIndex initialized: %d events, %d markets (kalshi=%d, poly=%d)",
+            "EventMarketIndex initialized: %d events, %d markets (kalshi=%d, other=%d)",
             len(self._event_to_tickers),
             len(self._market_cache),
-            len(self._market_cache) - poly_count,
-            poly_count,
+            kalshi_count,
+            additional_count,
         )
 
     async def refresh_market(self, redis: Any, market_ticker: str) -> Optional[Dict[str, Any]]:

@@ -1,4 +1,5 @@
 {
+  "signal_exchanges": ["kalshi", "poly", "polyus"],
   "deribit": {
     "market_prefix": "markets:deribit",
     "spot_prefix": "markets:deribit:spot",
